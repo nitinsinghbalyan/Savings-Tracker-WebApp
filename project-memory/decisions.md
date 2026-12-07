@@ -1,10 +1,11 @@
 # Decision Log
 
-**Last updated:** 2026-12-07 (v0.45)
+**Last updated:** 2026-12-07 (v0.46)
 
 | Date | Decision | Rationale | Alternatives considered |
 |------|----------|-----------|-------------------------|
 | 2026-10-28 | Frequent categories = a **separate row on top, duplicated** in the full list below | User's choice. The grouped list never moves, so muscle memory for its positions survives; the Frequent row is a shortcut, not a reorder | Move frequent chips out of their groups (no duplicates, but positions shift as usage changes); re-sort every group by use |
+| 2026-12-07 | Ledger **Expense** chip excludes savings rows; new **Savings** chip lists them | The user asked to *separate* savings, income and expenses, and the Month summary already counts savings apart from expenses. Overlapping chips would make the two tabs disagree | Keep Expense as every expense and add Savings as a subset (overlap); a server-side savings query (needs a category join filter, and an extra query for a client-side split) |
 | 2026-12-07 | Refetch goals and accounts (and mark transactions stale) when the app is **visible again after being hidden for 30 s or more** | The app is used on more than one device (phone and iPad, and a shared account), and goals were loaded once per page load. A foreground refetch is bounded (one fetch per return) and needs no new infrastructure | Supabase Realtime subscriptions (live, but a new always-on channel and RLS surface for a two-person app); polling (wasteful, and unbounded over a long session); refetch on every visibility change (refetches on each quick app switch) |
 | 2026-11-13 | Frequent row cap **6 → 12**; ≥ 2 uses kept | User asked for more than 6 and chose 12 over 9; keeping the ≥ 2-use floor keeps one-offs out. Four rows at 375px | 9 (smaller bump); 12 including single uses (fills faster but noisier) |
 | 2026-10-28 | Usage = **last 90 days, ≤ 500 rows, ≥ 2 uses, top 6** (*top 6 superseded 2026-11-13: now 12*), fetched from Supabase each time Add opens | Cross-device and always current; bounded per the "no unbounded queries" rule; ≥ 2 keeps one-off categories out; 6 fits two rows at 375px. A failed fetch hides the row | The month already loaded on the Ledger (empty early in a month, and filtered by the type chip); per-device localStorage counts (start empty, differ between phone and laptop) |

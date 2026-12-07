@@ -28,6 +28,15 @@ export function shouldHighlightSavingsOrGoal(tx, goalLinkedIds) {
   return isSavingsCategoryTransaction(tx) || isGoalLinkedTransaction(tx, goalLinkedIds)
 }
 
+/**
+ * The Ledger's "Savings" filter: an expense that is money put away (savings
+ * category or goal-linked) rather than spent. Same split as monthlySummary,
+ * so the Ledger and the Month tab agree on what counts as savings.
+ */
+export function isSavingsExpense(tx, goalLinkedIds) {
+  return tx?.type === 'expense' && shouldHighlightSavingsOrGoal(tx, goalLinkedIds)
+}
+
 function noteMatchesGoalPrefix(note) {
   return TRANSACTION_GOAL_NOTE_PREFIXES.some((prefix) => note.startsWith(prefix))
 }

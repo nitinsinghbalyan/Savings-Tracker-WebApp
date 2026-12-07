@@ -1,6 +1,6 @@
 # Test Cases
 
-**Last updated:** 2026-12-07 (v0.45)
+**Last updated:** 2026-12-07 (v0.46)
 
 ## Setup
 
@@ -1049,3 +1049,11 @@ both themes. TC-549 onward need sign-in.
 | TC-595 | Delete during a slow refresh | Harness (mocked data): 5 goals including completed IND Money; start a 1.2 s refresh, delete IND Money, wait | Goal gone and stays gone; summary 14% · ₹88,000 of ₹6,50,000, 0 completed (old code: comes back at 27% / 1 completed) | pass | 2026-12-07 |
 | TC-596 | Foreground refresh | Harness: remove a goal server-side; hidden → visible after 31 s; then hidden 5 s → visible | List and summary update after 31 s; no fetch after 5 s | pass | 2026-12-07 |
 | TC-597 | Two real devices | Delete a goal on the phone; switch to the open iPad tab after more than 30 s | Goal and summary update without a reload | not-run | |
+
+## v0.46 — Ledger Savings filter (session 96)
+
+| ID | Test | Steps | Expected | Result | Date |
+|----|------|-------|----------|--------|------|
+| TC-598 | Filter split | Harness 375px light + dark: Food, Rent, Equity SIP, goal-linked PPF, Salary, transfer; tap each chip | Expense = Lunch, Rent; Savings = SIP, PPF; Income = Salary; All = everything; no overflow | pass | 2026-12-07 |
+| TC-599 | No extra query | Same, watch fetches | Savings reuses the `expense` slot (fetches: all, expense, income, transfer) | pass | 2026-12-07 |
+| TC-600 | Real data | Ledger → Savings for a month with SIPs and goal top-ups | Only savings rows; Expense shows the rest | not-run | |

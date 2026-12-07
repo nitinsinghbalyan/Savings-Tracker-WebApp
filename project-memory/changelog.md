@@ -1,6 +1,48 @@
 # Changelog
 
-**Last updated:** 2026-12-07 (v0.45)
+**Last updated:** 2026-12-07 (v0.46)
+
+## 2026-12-07 (session 96 — Savings filter on the Ledger)
+
+The user asked for a goal's contribution history when tapping a goal, then
+said "or … on the ledger page, give me a filter to separate savings, incomes
+and expenses". Built the Ledger filter. The goal history was not started.
+
+### Added
+
+- **Savings** chip on the Ledger: All · Expense · Savings · Income · Transfer
+- `isSavingsExpense(tx, goalLinkedIds)` in `transactionGoal.js`: an expense whose
+  category is a savings category, or that is linked to a goal. Same split as
+  the Month summary's `expenses` vs `savings`
+
+### Changed
+
+- **Expense no longer lists savings rows.** Before, Expense showed SIPs and
+  goal top-ups alongside food and rent. Now the two chips don't overlap
+- Savings and Expense both read the server's `expense` slot and split it on
+  the client, so switching between them makes no extra query. Pagination,
+  the "1–n of n" count and the empty state use the filtered list. The empty
+  Savings state explains what counts as savings
+- After adding a transaction, the filter resets to All only if the new row
+  would be hidden by it (previously this compared only `type`)
+
+### Notes
+
+- A goal-linked expense filed under an **ordinary** category (old rows from
+  before session 91) shows under Savings here, as its green highlight already
+  implied, while the Month summary counts it as an expense. Rare; left as is
+- The "Spent by day" chart is unchanged and still totals every expense in the
+  fetched slot, savings included
+
+### Verified
+
+- Harness at 375px, light and dark, with mocked data: Food, Rent, an Equity
+  SIP, a goal-linked PPF, Salary and a transfer
+  - All shows every row; Expense shows Lunch and Rent; Savings shows SIP and
+    PPF; Income shows Salary
+  - Fetches went all → expense → income → transfer; Savings made none of its own
+  - No overflow and no console errors
+- `vite build` passes; lint stays at the 22-error baseline
 
 ## 2026-12-07 (session 95 — a deleted goal came back on screen)
 

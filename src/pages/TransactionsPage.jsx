@@ -15,7 +15,7 @@ import { ensureGoalCategory } from '../lib/goalCategory'
 import { useToast } from '../hooks/useToast'
 import { useGoals } from '../hooks/useGoals'
 import { getCategoryUsage, groupTransactionsByDate, formatTransactionDateLabel, getPeriodForDate } from '../lib/transactions'
-import { buildGoalContributionFromTransaction, buildGoalLinkedTransactionIds, shouldHighlightSavingsOrGoal } from '../lib/transactionGoal'
+import { buildGoalContributionFromTransaction, buildGoalLinkedTransactionIds, isSavingsExpense, shouldHighlightSavingsOrGoal } from '../lib/transactionGoal'
 import PageHeader from '../components/PageHeader'
 import MonthPicker from '../components/MonthPicker'
 import TransactionRow, { TransactionTableHeader } from '../components/TransactionRow'
@@ -27,9 +27,16 @@ const Celebration = lazy(() => import('../components/Celebration'))
 const FILTER_TYPES = [
   { value: '', label: 'All' },
   { value: 'expense', label: 'Expense' },
+  { value: 'savings', label: 'Savings' },
   { value: 'income', label: 'Income' },
   { value: 'transfer', label: 'Transfer' },
 ]
+
+// "Savings" and "Expense" split the same expense rows, the way the Month
+// summary does: an expense in a savings category, or linked to a goal, is
+// savings and not spending. Both read the server's `expense` slot, so switching
+// between them needs no new fetch.
+const QUERY_TYPE_FOR_FILTER = { savings: 'expense' }
 
 const PAGE_SIZES = [10, 50, 100]
 
@@ -104,7 +111,7 @@ export default function TransactionsPage({ isTabActive = true }) {
     year,
     month,
     monthStartDay,
-    type: filterType || undefined,
+    type: QUERY_TYPE_FOR_FILTER[filterType] ?? (filterType || undefined),
   })
 
   useEffect(() => {
@@ -112,21 +119,31 @@ export default function TransactionsPage({ isTabActive = true }) {
     refetch()
   }, [isTabActive, txEnabled, stale, refetch])
 
-  const totalPages = Math.max(1, Math.ceil(transactions.length / pageSize))
+  const goalLinkedTxIds = useMemo(
+    () => buildGoalLinkedTransactionIds(transactions, goals),
+    [transactions, goals],
+  )
+
+  // Declared after goalLinkedTxIds, which it reads (error-history.md: a
+  // derived value above its source throws at render and blanks the tab).
+  const visibleTransactions = useMemo(() => {
+    if (filterType !== 'savings' && filterType !== 'expense') return transactions
+    const wantSavings = filterType === 'savings'
+    return transactions.filter(
+      (tx) => isSavingsExpense(tx, goalLinkedTxIds) === wantSavings,
+    )
+  }, [transactions, filterType, goalLinkedTxIds])
+
+  const totalPages = Math.max(1, Math.ceil(visibleTransactions.length / pageSize))
 
   const paginatedTransactions = useMemo(() => {
     const start = (page - 1) * pageSize
-    return transactions.slice(start, start + pageSize)
-  }, [transactions, page, pageSize])
+    return visibleTransactions.slice(start, start + pageSize)
+  }, [visibleTransactions, page, pageSize])
 
   const groups = useMemo(
     () => groupTransactionsByDate(paginatedTransactions),
     [paginatedTransactions],
-  )
-
-  const goalLinkedTxIds = useMemo(
-    () => buildGoalLinkedTransactionIds(transactions, goals),
-    [transactions, goals],
   )
 
   useEffect(() => {
@@ -222,8 +239,20 @@ export default function TransactionsPage({ isTabActive = true }) {
       if (period.year !== year || period.month !== month) {
         handleMonthChange(period.year, period.month)
       }
-      if (filterType && filterType !== data.type) {
-        setFilterType('')
+      // Leave the filter only if the new row would be hidden by it.
+      if (filterType) {
+        const newIsSavings =
+          data.type === 'expense' &&
+          (Boolean(options.goalId) ||
+            Boolean(txData.category_is_savings) ||
+            Boolean(categories.find((c) => c.id === txData.category_id)?.is_savings))
+        const stillVisible =
+          filterType === 'savings'
+            ? newIsSavings
+            : filterType === 'expense'
+              ? data.type === 'expense' && !newIsSavings
+              : filterType === data.type
+        if (!stillVisible) setFilterType('')
       }
 
       let appliedGoal = false
@@ -311,6 +340,7 @@ export default function TransactionsPage({ isTabActive = true }) {
       month,
       handleMonthChange,
       filterType,
+      categories,
       goals,
       accounts,
       defaultCurrency,
@@ -393,7 +423,7 @@ export default function TransactionsPage({ isTabActive = true }) {
   )
 
   const paginationBar =
-    transactions.length > 0 ? (
+    visibleTransactions.length > 0 ? (
       <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-surface px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-4">
         <div className="flex flex-wrap items-center gap-2 text-sm text-slate-600">
           <span className="text-slate-500">Show</span>
@@ -413,7 +443,8 @@ export default function TransactionsPage({ isTabActive = true }) {
           ))}
           <span className="text-slate-500">
             · {(page - 1) * pageSize + 1}–
-            {Math.min(page * pageSize, transactions.length)} of {transactions.length}
+            {Math.min(page * pageSize, visibleTransactions.length)} of{' '}
+            {visibleTransactions.length}
           </span>
         </div>
         <div className="flex items-center justify-between gap-2 sm:justify-end">
@@ -457,7 +488,9 @@ export default function TransactionsPage({ isTabActive = true }) {
       <p className="mx-auto mt-2 max-w-sm text-sm text-slate-500">
         {transactions.length === 0
           ? 'Record expenses, income, or transfers between your accounts.'
-          : 'Try a different type filter or month.'}
+          : filterType === 'savings'
+            ? 'Nothing saved this month. Savings are expenses in a savings category or added to a goal.'
+            : 'Try a different type filter or month.'}
       </p>
       {transactions.length === 0 ? (
         <button type="button" onClick={openAddForm} className="btn-primary mt-6 px-5">
