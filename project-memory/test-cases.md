@@ -1,6 +1,6 @@
 # Test Cases
 
-**Last updated:** 2026-11-13 (v0.44)
+**Last updated:** 2026-12-07 (v0.45)
 
 ## Setup
 
@@ -1041,3 +1041,11 @@ both themes. TC-549 onward need sign-in.
 |----|------|-------|----------|--------|------|
 | TC-593 | Cap of 12 | node: 15 categories used 2…16× | 12 returned, most-used first; single uses dropped; `{ limit: 6 }` still gives 6 | pass | 2026-11-13 |
 | TC-594 | 12-chip row layout | Harness 375px light + dark, 15 used categories + a goal | 12 chips, ≥ 44px, above "Save to a goal", goal category excluded, no overflow | pass | 2026-11-13 |
+
+## v0.45 — a deleted goal stays deleted (session 95)
+
+| ID | Test | Steps | Expected | Result | Date |
+|----|------|-------|----------|--------|------|
+| TC-595 | Delete during a slow refresh | Harness (mocked data): 5 goals including completed IND Money; start a 1.2 s refresh, delete IND Money, wait | Goal gone and stays gone; summary 14% · ₹88,000 of ₹6,50,000, 0 completed (old code: comes back at 27% / 1 completed) | pass | 2026-12-07 |
+| TC-596 | Foreground refresh | Harness: remove a goal server-side; hidden → visible after 31 s; then hidden 5 s → visible | List and summary update after 31 s; no fetch after 5 s | pass | 2026-12-07 |
+| TC-597 | Two real devices | Delete a goal on the phone; switch to the open iPad tab after more than 30 s | Goal and summary update without a reload | not-run | |

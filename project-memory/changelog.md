@@ -1,6 +1,57 @@
 # Changelog
 
-**Last updated:** 2026-11-13 (v0.44)
+**Last updated:** 2026-12-07 (v0.45)
+
+## 2026-12-07 (session 95 — a deleted goal came back on screen)
+
+The user: the Goals summary card "did not get updated when I deleted a goal"
+(IND Money), and asked whether the card counts other savings too. The card
+counts **goals only**, completed ones included. Their screenshot added up
+exactly to the four visible goals plus a ₹1,25,000/₹1,25,000 completed goal,
+which turned out to be IND Money itself. After a reload it was gone, so
+the **server delete had worked** and the open tab was showing a stale list.
+
+### Fixed
+
+- **Out-of-order goals refreshes.** Every goals fetch (bootstrap and
+  `refreshGoals`) now takes a number from `goalsRequestRef`; only the newest
+  may write `goals` (or `goalsError`). Before, a slower refresh started before
+  the delete could land after the optimistic removal and put the goal back.
+  Reproduced in a harness against the old code: the screen returned to
+  exactly the user's "27% · ₹2,13,000 of ₹7,75,000 · 3 funded · 2 not
+  started · 1 completed", with IND Money under Completed
+- **Bootstrap backfill** (`backfillGoalCategories`) now merges
+  `linked_category_id` into the current list instead of replacing it with the
+  bootstrap snapshot
+- **Foreground refresh.** When the app is visible again after being hidden for
+  30 s or more, goals and accounts refetch in the background and transactions
+  are marked stale. Before, goals loaded once per page load, so a goal deleted
+  on the phone stayed on an open iPad tab until a manual reload
+- **Faster goal create/update/delete.** The linked-category refresh no longer
+  blocks the optimistic update. It runs right after (`afterGoalCategoryChange`),
+  so a deleted goal leaves the screen after one round trip instead of three
+
+### Unchanged
+
+- `goalSummary.js` / `GoalsOverviewHeader.jsx`: their sums were already right.
+  Completed goals stay in the summary totals (the card says "1 completed")
+
+### Verified
+
+- Harness at 375px, data modules mocked, the old and new providers side by side:
+  - **Delete during a slow refresh.** Old code: the goal comes back. New
+    code: it stays gone, and the summary reads 14% · ₹88,000 of ₹6,50,000
+  - **Deleted on another device, hidden 31 s, then visible.** Old code: the
+    list is still stale. New code: it updates
+  - **Hidden 5 s.** No refetch
+  - Create and update still apply. No page errors
+- `vite build` passes; lint stays at the 22-error baseline
+
+### Not done (manual follow-up)
+
+- **Not seen with real data.** To check on the iPad and phone: delete a goal
+  on one device, switch to the other after more than 30 s, and the goal and
+  summary update without a reload. TC-597 is `not-run`
 
 ## 2026-11-13 (session 94 — Frequent row shows up to 12 categories)
 

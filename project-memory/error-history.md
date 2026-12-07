@@ -2,7 +2,7 @@
 
 Log bugs, incidents, and fixes so the same issues are not re-debugged from scratch.
 
-**Last updated:** 2026-11-04 (v0.43)
+**Last updated:** 2026-12-07 (v0.45)
 
 | Date | Symptom | Root cause | Fix | Prevention |
 |------|---------|------------|-----|------------|
@@ -77,6 +77,7 @@ Log bugs, incidents, and fixes so the same issues are not re-debugged from scrat
 | 2026-10-10 | (caught pre-ship) "Insurance premium" got the home icon; "Credit card" got the car icon | Substring keyword rules: `emi` ⊂ premium, `car` ⊂ card | Specific rules moved first | Keyword matchers need collision tests for every rule that is a substring of a common word |
 | 2026-11-04 | Goals: tapping the end date ("Tap to change") did nothing on the phone; the Add transaction "Pick date" chip had the same pattern | A styled `<button>` called `showPicker()` on an `sr-only` `<input type="date">` (fallback `focus()`+`click()`). iOS Safari ignores both for a hidden input, and nothing caught a thrown `showPicker` | The real date input now covers the field, transparent (`absolute inset-0 opacity-0`), so the tap lands on it; `showNativePicker` (`lib/datePicker.js`) still asks for the picker on click for desktop Chrome, inside try/catch | Never open a native picker through a hidden input + `showPicker()` — overlay the real input. Test pickers by **tapping on a phone**; on desktop, `elementFromPoint` at the field's centre must be the input |
 | 2026-11-04 | Editing an **overdue** goal (rename / new target, date untouched) silently did nothing on Save | The hidden date input carried `min` = tomorrow, so native form validation rejected the old date ("Value must be … or later") before `onSubmit` ran — no visible message on an `sr-only` field. The 2026-10-10 fix only relaxed `validateForm` | `noValidate` on the goal form; `validateForm` owns the rules (unchanged date OK, changed date must be future) | A form with its own validation gets `noValidate`. When a JS rule is relaxed, check the native attributes (`min`, `max`, `required`, `pattern`) on the same field enforce the same thing |
+| 2026-12-07 | A deleted goal (IND Money) came back on the Goals screen and stayed in the summary card ("1 completed") until a reload | Two stale writers to `goals`: a `refreshGoals` started before the delete resolved after the optimistic removal and wrote the old list back, and the bootstrap backfill called `setGoals(snapshot)`. Separately, goals were never refetched when the app came back, so a delete on another device never showed up | `goalsRequestRef` sequence: only the newest goals fetch may write. The backfill merges into `prev`. A refetch runs when the app is visible again after being hidden for 30 s or more. The category refresh no longer delays the optimistic removal | Any async write to a shared list must either merge into `prev` or check that it is still the newest request. Test a mutation **while an older fetch is in flight** (delay the mock's response), not only on an idle screen |
 
 ## Template (copy for new entries)
 

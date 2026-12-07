@@ -96,6 +96,9 @@ function preserveContributionsOnRefresh(prevGoals, nextGoals) {
   })
 }
 
+// Hidden this long, the app refetches goals, accounts and transactions on return.
+const FOREGROUND_REFRESH_AFTER_MS = 30_000
+
 const EMPTY_TX_ENTRY = { data: [], loading: false, error: null, refreshing: false, stale: false, loaded: false }
 
 function mergeTransactionIntoCache(cache, tx) {
@@ -166,6 +169,10 @@ export function AppDataProvider({ children }) {
   const recurringProcessedRef = useRef(false)
   const txCacheRef = useRef(txCache)
   const txInflightRef = useRef(new Map())
+  // Every goals fetch takes a number; only the newest may write `goals`. A
+  // slower, older response used to land after a delete and put the goal back
+  // (error-history.md 2026-12-07).
+  const goalsRequestRef = useRef(0)
 
   txCacheRef.current = txCache
 
@@ -182,6 +189,7 @@ export function AppDataProvider({ children }) {
     setTxCache({})
     setTxCacheVersion(0)
     txInflightRef.current.clear()
+    goalsRequestRef.current += 1
     setBootstrapError(null)
     setGoalsError(null)
     setAccountsError(null)
@@ -216,6 +224,8 @@ export function AppDataProvider({ children }) {
       }
       setBootstrapError(null)
 
+      const goalsSeq = ++goalsRequestRef.current
+
       const promise = (async () => {
         try {
           const [profileData, accountsData, categoriesData, goalsData, recurringData] = await Promise.all([
@@ -239,7 +249,7 @@ export function AppDataProvider({ children }) {
           setProfile(profileData)
           setAccounts(accountsData)
           setCategories(categoriesData)
-          setGoals(goalsData)
+          if (goalsSeq === goalsRequestRef.current) setGoals(goalsData)
           setRecurringRules(recurringData)
           setGoalsError(null)
           setAccountsError(null)
@@ -252,7 +262,19 @@ export function AppDataProvider({ children }) {
           backfillGoalCategories(goalsData)
             .then(async ({ goals: linkedGoals, categoriesChanged }) => {
               if (categoriesChanged) {
-                setGoals(linkedGoals)
+                // Merge the new links into the current list rather than
+                // replacing it with the bootstrap snapshot, which could bring
+                // back a goal deleted in the meantime.
+                const linkById = new Map(
+                  linkedGoals.map((g) => [g.id, g.linked_category_id]),
+                )
+                setGoals((prev) =>
+                  prev.map((g) =>
+                    linkById.get(g.id) && !g.linked_category_id
+                      ? { ...g, linked_category_id: linkById.get(g.id) }
+                      : g,
+                  ),
+                )
                 try {
                   const fresh = await getCategories()
                   setCategories(fresh)
@@ -285,11 +307,17 @@ export function AppDataProvider({ children }) {
       if (!background && goals.length === 0) setBootstrapping(true)
       else setRefreshingCore(true)
       setGoalsError(null)
+      const seq = ++goalsRequestRef.current
       try {
         const data = await getGoalsWithContributions()
+        // A newer fetch (e.g. the one after a delete) has started: this
+        // response is older than what is on screen, so drop it.
+        if (seq !== goalsRequestRef.current) return
         setGoals((prev) => preserveContributionsOnRefresh(prev, data))
       } catch (err) {
-        setGoalsError(toErrorMessage(err, 'Failed to load goals'))
+        if (seq === goalsRequestRef.current) {
+          setGoalsError(toErrorMessage(err, 'Failed to load goals'))
+        }
         throw err
       } finally {
         setBootstrapping(false)
@@ -630,34 +658,44 @@ export function AppDataProvider({ children }) {
     [invalidateTransactions, refreshAccounts],
   )
 
+  // A goal's linked category changes with it. Refresh categories after the
+  // goal is already on (or off) screen, not before: on a slow phone the old
+  // await kept a deleted goal visible for several round trips.
+  const afterGoalCategoryChange = useCallback(
+    (result) => {
+      void refreshCategories({ background: true }).catch(() => {})
+      return result
+    },
+    [refreshCategories],
+  )
+
   const handleCreateGoal = useCallback(
     (data) =>
-      runGoalsMutation(async () => {
-        const goal = await createGoal(data)
-        await refreshCategories({ background: true }).catch(() => {})
-        return goal
-      }, 'Failed to create goal', { mutationKind: 'create' }),
-    [runGoalsMutation, refreshCategories],
+      runGoalsMutation(() => createGoal(data), 'Failed to create goal', {
+        mutationKind: 'create',
+      }).then(afterGoalCategoryChange),
+    [runGoalsMutation, afterGoalCategoryChange],
   )
 
   const handleUpdateGoal = useCallback(
     (id, patch) =>
-      runGoalsMutation(async () => {
-        const goal = await updateGoal(id, patch)
-        await refreshCategories({ background: true }).catch(() => {})
-        return goal
-      }, 'Failed to update goal', { mutationKind: 'update' }),
-    [runGoalsMutation, refreshCategories],
+      runGoalsMutation(() => updateGoal(id, patch), 'Failed to update goal', {
+        mutationKind: 'update',
+      }).then(afterGoalCategoryChange),
+    [runGoalsMutation, afterGoalCategoryChange],
   )
 
   const handleDeleteGoal = useCallback(
     (id) =>
-      runGoalsMutation(async () => {
-        await deleteGoal(id)
-        await refreshCategories({ background: true }).catch(() => {})
-        return id
-      }, 'Failed to delete goal', { mutationKind: 'delete' }),
-    [runGoalsMutation, refreshCategories],
+      runGoalsMutation(
+        async () => {
+          await deleteGoal(id)
+          return id
+        },
+        'Failed to delete goal',
+        { mutationKind: 'delete' },
+      ).then(afterGoalCategoryChange),
+    [runGoalsMutation, afterGoalCategoryChange],
   )
 
   const handleAddContribution = useCallback(
@@ -781,6 +819,31 @@ export function AppDataProvider({ children }) {
     },
     [runTransactionsMutation, refreshGoals],
   )
+
+  // Pick up changes made on another device (or by someone else on this
+  // account) when the app comes back to the foreground. Goals and accounts
+  // used to load once per page load, so a goal deleted on the phone stayed on
+  // an open iPad tab until a manual reload. Only after a real absence, so
+  // quick app switches don't refetch.
+  useEffect(() => {
+    if (!enabled || typeof document === 'undefined') return
+    let hiddenAt = document.visibilityState === 'hidden' ? Date.now() : null
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        hiddenAt = Date.now()
+        return
+      }
+      if (hiddenAt == null) return
+      const away = Date.now() - hiddenAt
+      hiddenAt = null
+      if (away < FOREGROUND_REFRESH_AFTER_MS || !bootstrappedRef.current) return
+      void refreshGoals({ background: true }).catch(() => {})
+      void refreshAccounts({ background: true }).catch(() => {})
+      invalidateTransactions()
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => document.removeEventListener('visibilitychange', onVisibility)
+  }, [enabled, refreshGoals, refreshAccounts, invalidateTransactions])
 
   const value = useMemo(
     () => ({
