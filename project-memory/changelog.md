@@ -47,6 +47,12 @@ the **server delete had worked** and the open tab was showing a stale list.
   - Create and update still apply. No page errors
 - `vite build` passes; lint stays at the 22-error baseline
 
+### Deployed
+
+- `dpl_EsETa2uixFTny5GobsaEm3wyzo3V`, aliased to
+  `savings-tracker-azure.vercel.app`. The live `AppDataContext` chunk carries
+  the `visibilitychange` listener; `/goals` returns 200
+
 ### Not done (manual follow-up)
 
 - **Not seen with real data.** To check on the iPad and phone: delete a goal
