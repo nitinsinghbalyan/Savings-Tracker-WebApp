@@ -17,6 +17,12 @@ export default defineConfig([
       globals: globals.browser,
       parserOptions: { ecmaFeatures: { jsx: true } },
     },
+    rules: {
+      // A value used above its declaration throws at render ("Cannot access 'X'
+      // before initialization") and blanks the screen while `vite build` stays green.
+      // Repeat incident in project-memory/error-history.md.
+      'no-use-before-define': ['error', { functions: false, classes: true, variables: true }],
+    },
   },
   {
     // Vercel Functions run on Node, not in the browser.
