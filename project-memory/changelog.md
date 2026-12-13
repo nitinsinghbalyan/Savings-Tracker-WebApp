@@ -65,6 +65,9 @@ now". Built a proof of connection, not the health design.
   paths now follow Garmin's official client; errors carry a `detail` with
   Garmin's status. Tests 7–8 added (plain-text token, token 404). See
   `error-history.md` 2026-12-13
+- Deployed as `dpl_6ozDsUfF4vyat1TJ5oZfkRJR9PtJ`; `/api/garmin/sync` → 401
+  without a token, `/` and `/settings/health` → 200, new `HealthBetaPage`
+  chunk served. Waiting on the user's Sync now + endpoint check
 
 ### Not done (manual follow-up)
 
