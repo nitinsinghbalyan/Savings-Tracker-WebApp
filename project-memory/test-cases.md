@@ -1073,4 +1073,4 @@ both themes. TC-549 onward need sign-in.
 | TC-611 | Endpoint check button | Harness 375px dark: tap Check Garmin endpoints, then Copy details | One line per endpoint (status · fields / items); clipboard holds date + field names; label turns to Copied; no overflow | pass | 2026-12-13 |
 | TC-609 | Real endpoints | After deploy + key: Garmin (beta) → Check Garmin endpoints → Copy details | Every check 200; field names match `mapDaily` / `mapActivity` | not-run | |
 | TC-610 | Real numbers | Sync now; compare yesterday and the last workout with the Garmin Connect app | Steps, sleep, resting HR, last workout match | not-run | |
-
+| TC-612 | API route + deep links after rewrite change | Production: `GET /api/garmin/sync` (no token); `GET /settings/health`, `/settings/recurring`, `/goals` | 401 `not_signed_in` JSON; each path 200 HTML (TC-52 still holds) | pass | 2026-12-13 |

@@ -915,11 +915,11 @@ The app had no server code until session 97. Now:
 
 ### Env vars on Vercel (append session 97)
 
-- `GARMIN_PERSONAL_API_KEY` — **server only**, no `VITE_` prefix (that would ship it to the browser). The user creates it in Garmin Connect (web → Personal API, 1-year expiry) and adds it in the Vercel dashboard themselves. Not yet added as of 2026-12-13. When it expires the page shows "Garmin rejected the API key"
+- `GARMIN_PERSONAL_API_KEY` — **server only**, no `VITE_` prefix (that would ship it to the browser). The user creates it in Garmin Connect (web → Personal API, 1-year expiry) and adds it in the Vercel dashboard themselves. **Added by the user 2026-12-13** (Production). When it expires the page shows "Garmin rejected the API key"
 
 ### SQL migrations (status — append session 97)
 
 | File | Status |
 |------|--------|
-| `add_health_tables.sql` | **Not applied yet (2026-12-13).** Creates `health_daily` (unique user/source/date), `health_workouts` (unique user/source/external_id) and `health_sync_state` (PK user/source), each with `raw jsonb`, ENABLE + FORCE RLS, the four `users_*_own_<table>` policies and `REVOKE ALL … FROM anon`. Idempotent. Without it the Health page shows a setup message and the function returns `409 migration_missing`; finance tabs are unaffected |
+| `add_health_tables.sql` | **Applied on production 2026-12-13 (by the user, SQL editor).** Creates `health_daily` (unique user/source/date), `health_workouts` (unique user/source/external_id) and `health_sync_state` (PK user/source), each with `raw jsonb`, ENABLE + FORCE RLS, the four `users_*_own_<table>` policies and `REVOKE ALL … FROM anon`. Idempotent. Without it the Health page shows a setup message and the function returns `409 migration_missing`; finance tabs are unaffected |
 

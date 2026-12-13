@@ -46,24 +46,35 @@ now". Built a proof of connection, not the health design.
   auto-sync only when stale (TC-607…TC-608)
 - `vite build` passes; lint at the 22-error baseline
 
+### Deployed
+
+- `dpl_7XemWt4e28gyMFWpLozAAFXnyhap`, aliased to
+  `savings-tracker-azure.vercel.app` (2026-12-13). This deploy also carries
+  session 96's Savings filter
+- Production checks: `/api/garmin/sync` without a token → `401
+  not_signed_in` JSON (function live, rewrite leaves `/api/` alone); `/`,
+  `/settings/health`, `/settings/recurring`, `/goals` → 200 HTML (TC-52); the
+  `HealthBetaPage` chunk is served
+- The user ran `add_health_tables.sql` and added `GARMIN_PERSONAL_API_KEY`
+  in Vercel before this deploy
+
 ### Not done (manual follow-up)
 
-- **Not deployed** — waiting for the user's go-ahead (session 96's Savings
-  filter is also waiting)
-- User runs `supabase/add_health_tables.sql` in the Supabase SQL editor
-- User creates a Garmin Personal API key and adds `GARMIN_PERSONAL_API_KEY`
-  (Production) in the Vercel dashboard, then redeploys
+- ~~Not deployed~~, ~~run the migration~~, ~~add the key~~ — **done**, see
+  Deployed above
 - After deploy: Settings → Garmin (beta) → **Check Garmin endpoints**, then
   **Copy details** (field names only) and paste them back; fix `ENDPOINTS` /
   field picks if any path is not 200 — the paths are unverified (TC-609)
 - Then Sync now and compare yesterday with the Garmin Connect app (TC-610)
-- Re-check deep-link refresh after the rewrite change (TC-52)
+- ~~Re-check deep-link refresh after the rewrite change (TC-52)~~ — pass
 
 ## 2026-12-07 (session 96 — Savings filter on the Ledger)
 
 The user asked for a goal's contribution history when tapping a goal, then
 said "or … on the ledger page, give me a filter to separate savings, incomes
 and expenses". Built the Ledger filter. The goal history was not started.
+
+**Deployed 2026-12-13** with session 97: `dpl_7XemWt4e28gyMFWpLozAAFXnyhap`.
 
 ### Added
 
