@@ -30,9 +30,10 @@ export function syncErrorMessage(code) {
 }
 
 export class HealthSyncError extends Error {
-  constructor(code) {
+  constructor(code, detail = null) {
     super(syncErrorMessage(code))
     this.code = code
+    this.detail = detail // e.g. "Garmin token endpoint returned 404" — no secrets
   }
 }
 
@@ -53,7 +54,7 @@ async function callSyncRoute({ method, query = '', body }) {
     throw new HealthSyncError('network')
   }
   const payload = await response.json().catch(() => null)
-  if (!response.ok) throw new HealthSyncError(payload?.error ?? 'sync_failed')
+  if (!response.ok) throw new HealthSyncError(payload?.error ?? 'sync_failed', payload?.detail ?? null)
   return payload
 }
 

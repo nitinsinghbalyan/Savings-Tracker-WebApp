@@ -65,16 +65,16 @@ export function createHandler({
     }
     let response = await fetchImpl(`${GARMIN_HOST}${TOKEN_PATH}`, {
       method: 'POST',
-      headers: { Authorization: `ApiKey ${apiKey}`, Accept: 'application/json' },
+      headers: { Authorization: `ApiKey ${apiKey}`, Accept: '*/*' },
     })
     if (response.status === 405) {
       response = await fetchImpl(`${GARMIN_HOST}${TOKEN_PATH}`, {
         method: 'GET',
-        headers: { Authorization: `ApiKey ${apiKey}`, Accept: 'application/json' },
+        headers: { Authorization: `ApiKey ${apiKey}`, Accept: '*/*' },
       })
     }
     if (response.status === 401 || response.status === 403) {
-      throw new GarminError('garmin_key_invalid', 502, 'Garmin rejected the API key')
+      throw new GarminError('garmin_key_invalid', 502, `Garmin token endpoint returned ${response.status}`)
     }
     if (!response.ok) {
       throw new GarminError('garmin_unavailable', 502, `Garmin token endpoint returned ${response.status}`)
@@ -91,10 +91,10 @@ export function createHandler({
     })
     if (response.status === 401 || response.status === 403) {
       tokenCache = null
-      throw new GarminError('garmin_key_invalid', 502, 'Garmin rejected the access token')
+      throw new GarminError('garmin_key_invalid', 502, `Garmin returned ${response.status} for ${path.split('?')[0]}`)
     }
     if (response.status === 429) {
-      throw new GarminError('garmin_rate_limited', 502, 'Garmin asked us to slow down')
+      throw new GarminError('garmin_rate_limited', 502, `Garmin returned 429 for ${path.split('?')[0]}`)
     }
     return { status: response.status, ok: response.ok, body: response.ok ? await readJson(response) : null }
   }
@@ -274,7 +274,10 @@ export function createHandler({
           () => {},
         )
       const status = err instanceof GarminError ? err.status : code === 'migration_missing' ? 409 : 500
-      return send(status, { error: code })
+      // `detail` carries Garmin's status code and path, never the key or token.
+      const detail = err instanceof GarminError ? err.message : undefined
+      console.error('[garmin/sync]', code, detail ?? err?.message ?? err)
+      return send(status, detail ? { error: code, detail } : { error: code })
     }
   }
 }

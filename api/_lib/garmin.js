@@ -1,17 +1,18 @@
 // Garmin Connect Personal API helpers for api/garmin/sync.js.
 // Files under api/_lib are not routes (Vercel skips `_` paths).
 //
-// The endpoint paths below follow Garmin Connect's service layout. They are
-// kept in ONE map because they could not be checked against Garmin's Swagger
-// docs from the build sandbox: `?probe=1` on the sync route calls each one
-// and reports status + field names so they can be corrected in one place.
+// Paths follow Garmin's official client (github.com/garmin/connect-personal-api-python,
+// README endpoint table) and the Personal API docs:
+// https://developer.garmin.com/gc-developer-program/personal/swagger-docs/
+// They stay in ONE map; `?probe=1` on the sync route reports each one's
+// status + field names so a wrong one can be fixed here.
 
 export const GARMIN_HOST = 'https://personal.connectapi.garmin.com'
-export const TOKEN_PATH = '/personal-api-key/token'
+export const TOKEN_PATH = '/personalapitoken-service/personal-api/personal-api-key/token'
 
 export const ENDPOINTS = {
-  daily: (date) => `/usersummary-service/usersummary/daily?calendarDate=${date}`,
-  sleep: (date) => `/wellness-service/wellness/dailySleepData?date=${date}`,
+  daily: (date) => `/usersummary-service/v2/dailysummaries?startDate=${date}&endDate=${date}`,
+  sleep: (date) => `/sleep-service/sleep/dailySleep?date=${date}`,
   hrv: (date) => `/hrv-service/hrv/${date}`,
   activities: ({ start = 0, limit = 20 } = {}) =>
     `/activitylist-service/activities/search/activities?start=${start}&limit=${limit}`,
@@ -88,15 +89,40 @@ function pickStr(obj, ...paths) {
 }
 
 /** One health_daily row from that day's three responses (any may be null). */
-export function mapDaily(date, { daily, sleep, hrv } = {}) {
-  const sleepSeconds = pickNum(sleep, 'dailySleepDTO.sleepTimeSeconds', 'sleepTimeSeconds')
+const DAY_KEYS = ['calendarDate', 'date', 'summaryDate', 'startDate']
+
+/**
+ * A range endpoint answers with a list (or `{ dailySummaries: [...] }`-style
+ * wrapper); take the item for `date`, else the only/first item.
+ */
+export function pickDay(payload, date) {
+  if (payload == null || typeof payload !== 'object') return payload ?? null
+  let list = Array.isArray(payload) ? payload : null
+  if (!list) {
+    const inner = Object.values(payload).find((v) => Array.isArray(v) && v.some((x) => x && typeof x === 'object'))
+    if (inner && !DAY_KEYS.some((k) => typeof payload[k] === 'string')) list = inner
+  }
+  if (!list) return payload
+  const items = list.filter((x) => x && typeof x === 'object')
+  return (
+    items.find((x) => DAY_KEYS.some((k) => typeof x[k] === 'string' && x[k].slice(0, 10) === date)) ??
+    items[0] ??
+    null
+  )
+}
+
+export function mapDaily(date, { daily: dailyRaw, sleep: sleepRaw, hrv: hrvRaw } = {}) {
+  const daily = pickDay(dailyRaw, date)
+  const sleep = pickDay(sleepRaw, date)
+  const hrv = pickDay(hrvRaw, date)
+  const sleepSeconds = pickNum(sleep, 'dailySleepDTO.sleepTimeSeconds', 'sleepTimeSeconds', 'sleepTimeInSeconds', 'durationInSeconds')
   const row = {
     date,
     source: 'garmin',
-    steps: pickInt(daily, 'totalSteps', 'steps'),
+    steps: pickInt(daily, 'totalSteps', 'steps', 'stepCount'),
     active_kcal: pickInt(daily, 'activeKilocalories', 'activeCalories'),
-    resting_hr: pickInt(daily, 'restingHeartRate', 'restingHr'),
-    stress_avg: pickInt(daily, 'averageStressLevel', 'avgStressLevel'),
+    resting_hr: pickInt(daily, 'restingHeartRate', 'restingHeartRateInBeatsPerMinute', 'restingHr'),
+    stress_avg: pickInt(daily, 'averageStressLevel', 'avgStressLevel', 'stressAvg'),
     body_battery_high: pickInt(daily, 'bodyBatteryHighestValue', 'bodyBatteryHigh'),
     body_battery_low: pickInt(daily, 'bodyBatteryLowestValue', 'bodyBatteryLow'),
     sleep_minutes: sleepSeconds == null ? null : Math.round(sleepSeconds / 60),
@@ -107,7 +133,7 @@ export function mapDaily(date, { daily, sleep, hrv } = {}) {
       'overallSleepScore',
     ),
     hrv_avg: pickInt(hrv, 'hrvSummary.lastNightAvg', 'lastNightAvg', 'hrvSummary.weeklyAvg'),
-    raw: { daily: daily ?? null, sleep: sleep ?? null, hrv: hrv ?? null },
+    raw: { daily: dailyRaw ?? null, sleep: sleepRaw ?? null, hrv: hrvRaw ?? null },
   }
   return row
 }
@@ -165,14 +191,13 @@ export function activitiesFrom(payload) {
 
 /** The token response field name is not documented publicly — accept the usual ones. */
 export function tokenFrom(payload) {
-  if (typeof payload === 'string' && payload.length > 20 && !payload.includes(' ')) return payload
-  return (
-    payload?.access_token ??
-    payload?.accessToken ??
-    payload?.token ??
-    payload?.personalApiToken ??
-    null
-  )
+  if (typeof payload === 'string') {
+    const t = payload.trim().replace(/^"|"$/g, '')
+    return t.length > 20 && !/\s/.test(t) ? t : null
+  }
+  const value =
+    payload?.access_token ?? payload?.accessToken ?? payload?.token ?? payload?.personalApiToken
+  return typeof value === 'string' && value.trim() ? value.trim() : null
 }
 
 /** Field names only, never values — safe to return from `?probe=1`. */

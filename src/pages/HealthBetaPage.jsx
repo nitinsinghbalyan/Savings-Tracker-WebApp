@@ -82,6 +82,7 @@ export default function HealthBetaPage() {
   const [loading, setLoading] = useState(true)
   const [syncing, setSyncing] = useState(false)
   const [errorCode, setErrorCode] = useState(null)
+  const [errorDetail, setErrorDetail] = useState(null)
   const [lastResult, setLastResult] = useState(null)
   const [probe, setProbe] = useState(null) // { running } | { checks, date } | { error }
   const autoSyncedRef = useRef(false)
@@ -101,11 +102,13 @@ export default function HealthBetaPage() {
   const runSync = useCallback(async () => {
     setSyncing(true)
     setErrorCode(null)
+    setErrorDetail(null)
     try {
       const result = await syncGarmin()
       setLastResult(result)
     } catch (err) {
       setErrorCode(err?.code ?? 'sync_failed')
+      setErrorDetail(err?.detail ?? null)
     } finally {
       await reload()
       setSyncing(false)
@@ -118,7 +121,7 @@ export default function HealthBetaPage() {
       const result = await probeGarmin()
       setProbe({ date: result.date, checks: result.checks ?? {} })
     } catch (err) {
-      setProbe({ error: err?.code ?? 'sync_failed' })
+      setProbe({ error: err?.code ?? 'sync_failed', detail: err?.detail ?? null })
     }
   }, [])
 
@@ -182,6 +185,9 @@ export default function HealthBetaPage() {
             {shownError && (
               <div className="rounded-lg border border-ink-rule bg-paper-card p-3" role="alert">
                 <p className="text-sm text-ink">{syncErrorMessage(shownError)}</p>
+                {errorCode && errorDetail && (
+                  <p className="n mt-1 break-words text-xs text-ink-faint">{errorDetail}</p>
+                )}
                 {SETUP_CODES.has(shownError) && <SetupSteps code={shownError} />}
               </div>
             )}
@@ -196,7 +202,10 @@ export default function HealthBetaPage() {
                 {probe?.running ? 'Checking endpoints…' : 'Check Garmin endpoints'}
               </button>
               {probe?.error && (
-                <p className="text-xs text-ink-soft">{syncErrorMessage(probe.error)}</p>
+                <p className="text-xs text-ink-soft">
+                  {syncErrorMessage(probe.error)}
+                  {probe.detail ? ` (${probe.detail})` : ''}
+                </p>
               )}
               {probe?.checks && (
                 <ul className="space-y-1 text-xs text-ink-soft" aria-label={`Endpoint check for ${probe.date}`}>

@@ -58,6 +58,14 @@ now". Built a proof of connection, not the health design.
 - The user ran `add_health_tables.sql` and added `GARMIN_PERSONAL_API_KEY`
   in Vercel before this deploy
 
+### Fixed after the first deploy (same session)
+
+- On the phone, both Sync now and Check Garmin endpoints showed "Garmin did
+  not respond". The token path was wrong (404). Token, daily-summary and sleep
+  paths now follow Garmin's official client; errors carry a `detail` with
+  Garmin's status. Tests 7–8 added (plain-text token, token 404). See
+  `error-history.md` 2026-12-13
+
 ### Not done (manual follow-up)
 
 - ~~Not deployed~~, ~~run the migration~~, ~~add the key~~ — **done**, see
