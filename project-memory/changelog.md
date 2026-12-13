@@ -1,6 +1,63 @@
 # Changelog
 
-**Last updated:** 2026-12-07 (v0.46)
+**Last updated:** 2026-12-13 (v0.47)
+
+## 2026-12-13 (session 97 — Garmin connection, proof of concept)
+
+The user wants the savings tracker to grow into a personal tracker (health,
+workouts) and asked first whether Garmin Connect and Apple Health can connect
+to a web app. Research: Garmin **yes** (free Personal API key since Oct 2026,
+pulled by a server); Apple Health only via an iPhone app pushing data. The user
+chose the Garmin personal key, skipped Apple Health for now, and "only mine for
+now". Built a proof of connection, not the health design.
+
+### Added
+
+- **First server code:** `api/garmin/sync.js` + `api/_lib/garmin.js` (see
+  `architecture.md` → Server code). Key → 24 h token (cached 23 h per warm
+  instance) → daily summary, sleep, HRV per day (3 at a time) + last 30
+  activities → upsert. Error codes: `not_signed_in`, `garmin_not_configured`,
+  `garmin_key_invalid`, `garmin_rate_limited`, `migration_missing`,
+  `sync_failed`; the last error is stored on `health_sync_state`
+- `?probe=1` — status + field names for each endpoint, no values, no token.
+  The page's **Check Garmin endpoints** button calls it (`probeGarmin()`) and
+  **Copy details** copies the field names for pasting back
+- `supabase/add_health_tables.sql` — three tables with RLS (F-175)
+- **Settings → Health → Garmin (beta)** (`src/pages/HealthBetaPage.jsx`,
+  lazy route `/settings/health`): status card with last sync and **Sync now**
+  (44px), setup steps when not configured, 14 days of steps / sleep / resting
+  HR / HRV / Body Battery, recent workouts. Auto-syncs on open when the last
+  sync is over 6 h old (or never), not when the tables are missing
+
+### Changed
+
+- `vercel.json` rewrite excludes `/api/`; `eslint.config.js` Node globals for
+  `api/`
+
+### Verified
+
+- Function tests with fake Garmin + fake Supabase (TC-601…TC-606): 401 without
+  or with a bad JWT, 405 on DELETE, `garmin_not_configured` without calling
+  Garmin, `garmin_key_invalid` stored as last error, `migration_missing`, first
+  run = 30 days + 1 in-range workout, second run = 1 day with no duplicate rows
+  and the token reused, probe leaks no values or token
+- Page harness at 375px light + dark in five states (filled, empty, not
+  configured, key invalid, tables missing): no overflow, no console errors,
+  auto-sync only when stale (TC-607…TC-608)
+- `vite build` passes; lint at the 22-error baseline
+
+### Not done (manual follow-up)
+
+- **Not deployed** — waiting for the user's go-ahead (session 96's Savings
+  filter is also waiting)
+- User runs `supabase/add_health_tables.sql` in the Supabase SQL editor
+- User creates a Garmin Personal API key and adds `GARMIN_PERSONAL_API_KEY`
+  (Production) in the Vercel dashboard, then redeploys
+- After deploy: Settings → Garmin (beta) → **Check Garmin endpoints**, then
+  **Copy details** (field names only) and paste them back; fix `ENDPOINTS` /
+  field picks if any path is not 200 — the paths are unverified (TC-609)
+- Then Sync now and compare yesterday with the Garmin Connect app (TC-610)
+- Re-check deep-link refresh after the rewrite change (TC-52)
 
 ## 2026-12-07 (session 96 — Savings filter on the Ledger)
 

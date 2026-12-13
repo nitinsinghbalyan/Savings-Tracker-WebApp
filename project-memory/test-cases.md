@@ -1,6 +1,6 @@
 # Test Cases
 
-**Last updated:** 2026-12-07 (v0.46)
+**Last updated:** 2026-12-13 (v0.47)
 
 ## Setup
 
@@ -1057,3 +1057,20 @@ both themes. TC-549 onward need sign-in.
 | TC-598 | Filter split | Harness 375px light + dark: Food, Rent, Equity SIP, goal-linked PPF, Salary, transfer; tap each chip | Expense = Lunch, Rent; Savings = SIP, PPF; Income = Salary; All = everything; no overflow | pass | 2026-12-07 |
 | TC-599 | No extra query | Same, watch fetches | Savings reuses the `expense` slot (fetches: all, expense, income, transfer) | pass | 2026-12-07 |
 | TC-600 | Real data | Ledger → Savings for a month with SIPs and goal top-ups | Only savings rows; Expense shows the rest | not-run | |
+
+## v0.47 — Garmin connection beta (session 97)
+
+| ID | Test | Steps | Expected | Result | Date |
+|----|------|-------|----------|--------|------|
+| TC-601 | Sign-in required | Call `createHandler` with no / forged JWT, and with DELETE | 401 `not_signed_in` ×2, 405; Garmin never called | pass | 2026-12-13 |
+| TC-602 | Key missing | Env without `GARMIN_PERSONAL_API_KEY` | 503 `garmin_not_configured`; Garmin never called | pass | 2026-12-13 |
+| TC-603 | Key rejected | Fake Garmin token endpoint → 401 | 502 `garmin_key_invalid`; `health_sync_state.last_error` set | pass | 2026-12-13 |
+| TC-604 | Tables missing | Fake Supabase returns `PGRST205` | 409 `migration_missing` | pass | 2026-12-13 |
+| TC-605 | Sync twice | Fake Garmin with 30 days + 2 activities (one from 2025); sync, then sync again | Run 1: 2026-11-14…2026-12-13, 30 day rows, 1 workout, 12 Dec = 8,421 steps / 7h00 sleep / score 81 / RHR 58 / HRV 47. Run 2: 1 day, still 30 + 1 rows, one sync-state row, token fetched once | pass | 2026-12-13 |
+| TC-606 | Probe | `GET ?probe=1&today=2026-12-13` | Checks for 12 Dec with status + field names; response has no values and no token | pass | 2026-12-13 |
+| TC-607 | Page states | Harness 375px light + dark: filled, empty, not configured, key invalid, tables missing | Correct message and setup steps; no overflow; Sync now 44px; no console errors | pass | 2026-12-13 |
+| TC-608 | Auto-sync | Same harness | Auto-sync runs for empty / not configured / key invalid (stale), not for fresh or tables-missing | pass | 2026-12-13 |
+| TC-611 | Endpoint check button | Harness 375px dark: tap Check Garmin endpoints, then Copy details | One line per endpoint (status · fields / items); clipboard holds date + field names; label turns to Copied; no overflow | pass | 2026-12-13 |
+| TC-609 | Real endpoints | After deploy + key: Garmin (beta) → Check Garmin endpoints → Copy details | Every check 200; field names match `mapDaily` / `mapActivity` | not-run | |
+| TC-610 | Real numbers | Sync now; compare yesterday and the last workout with the Garmin Connect app | Steps, sleep, resting HR, last workout match | not-run | |
+

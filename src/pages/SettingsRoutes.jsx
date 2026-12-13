@@ -4,6 +4,7 @@ import SettingsPage from './SettingsPage'
 
 const CategoriesPage = lazy(() => import('./CategoriesPage'))
 const RecurringTransactionsPage = lazy(() => import('./RecurringTransactionsPage'))
+const HealthBetaPage = lazy(() => import('./HealthBetaPage'))
 
 function SettingsSubFallback() {
   return (
@@ -31,6 +32,14 @@ export default function SettingsRoutes() {
         element={
           <Suspense fallback={<SettingsSubFallback />}>
             <RecurringTransactionsPage />
+          </Suspense>
+        }
+      />
+      <Route
+        path="/settings/health"
+        element={
+          <Suspense fallback={<SettingsSubFallback />}>
+            <HealthBetaPage />
           </Suspense>
         }
       />

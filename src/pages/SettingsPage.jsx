@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { BarChart3, Calendar, ChevronRight, CircleDollarSign, DollarSign, Repeat, Sun, Tags } from 'lucide-react'
+import { Activity, BarChart3, Calendar, ChevronRight, CircleDollarSign, DollarSign, Repeat, Sun, Tags } from 'lucide-react'
 import { useAuth } from '../hooks/useAuth'
 import { useGoals } from '../hooks/useGoals'
 import { useProfile } from '../hooks/useProfile'
@@ -278,6 +278,17 @@ export default function SettingsPage() {
           >
             <Repeat className="h-5 w-5 shrink-0 text-slate-400" aria-hidden="true" />
             <span className="flex-1 text-sm font-medium text-slate-900">Recurring transactions</span>
+            <ChevronRight className="h-4 w-4 text-slate-400" aria-hidden="true" />
+          </Link>
+        </SettingsSection>
+
+        <SettingsSection title="Health">
+          <Link
+            to="/settings/health"
+            className="flex w-full items-center gap-3 px-4 py-3.5 text-left transition hover:bg-slate-50"
+          >
+            <Activity className="h-5 w-5 shrink-0 text-slate-400" aria-hidden="true" />
+            <span className="flex-1 text-sm font-medium text-slate-900">Garmin (beta)</span>
             <ChevronRight className="h-4 w-4 text-slate-400" aria-hidden="true" />
           </Link>
         </SettingsSection>
