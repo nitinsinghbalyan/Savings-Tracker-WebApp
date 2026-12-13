@@ -12,7 +12,9 @@
 import { createClient } from '@supabase/supabase-js'
 import {
   ENDPOINTS,
+  addDays,
   GARMIN_HOST,
+  SLEEP_DAY_PATH,
   TOKEN_PATH,
   activitiesFrom,
   dailyHasData,
@@ -21,12 +23,13 @@ import {
   isIsoDate,
   mapActivity,
   mapDaily,
+  pickDay,
   planSyncWindow,
   tokenFrom,
 } from '../_lib/garmin.js'
 
 const TOKEN_TTL_MS = 23 * 60 * 60 * 1000 // Garmin's token lasts 24 h
-const DAY_CONCURRENCY = 3
+const SLEEP_FALLBACK_CONCURRENCY = 2
 
 class GarminError extends Error {
   constructor(code, status, message) {
@@ -176,7 +179,8 @@ export function createHandler({
           : new Date(new Date(`${today}T00:00:00Z`).getTime() - 86400000).toISOString().slice(0, 10)
         const checks = {}
         for (const [name, build] of Object.entries(ENDPOINTS)) {
-          const path = name === 'activities' ? build({ start: 0, limit: 3 }) : build(day)
+          const path =
+            name === 'activities' ? build({ start: 0, limit: 3 }) : build({ from: addDays(day, -1), to: day })
           try {
             const r = await garminGet(token, path)
             checks[name] = { path, status: r.status, shape: describeShape(r.body) }
@@ -187,7 +191,8 @@ export function createHandler({
         return send(200, { probe: true, date: day, token: 'ok', checks })
       }
 
-      const { data: state, error: stateError } = await db
+      // Confirms the migration ran before calling Garmin.
+      const { error: stateError } = await db
         .from('health_sync_state')
         .select('last_synced_date')
         .eq('user_id', userId)
@@ -198,19 +203,26 @@ export function createHandler({
         throw stateError
       }
 
-      const { from, to } = planSyncWindow(state?.last_synced_date, today)
+      const { from, to } = planSyncWindow(today)
       const days = dateRange(from, to)
 
-      const dailyRows = (
-        await mapLimit(days, DAY_CONCURRENCY, async (date) => {
-          const [daily, sleep, hrv] = await Promise.all([
-            tryGet(token, ENDPOINTS.daily(date)),
-            tryGet(token, ENDPOINTS.sleep(date)),
-            tryGet(token, ENDPOINTS.hrv(date)),
-          ])
-          return mapDaily(date, { daily, sleep, hrv })
-        })
-      )
+      // Sequential on purpose: four calls, gentle on an unpublished rate limit.
+      const daily = await tryGet(token, ENDPOINTS.daily({ from, to }))
+      const hrv = await tryGet(token, ENDPOINTS.hrv({ from, to }))
+      let sleep = await tryGet(token, ENDPOINTS.sleep({ from, to }))
+      if (!days.some((date) => pickDay(sleep, date) != null)) {
+        // Range call refused, or no night in it could be matched to a date:
+        // fall back to one night at a time (the path proven on production).
+        const nights = await mapLimit(days, SLEEP_FALLBACK_CONCURRENCY, (date) =>
+          tryGet(token, SLEEP_DAY_PATH(date)),
+        )
+        sleep = nights
+          .map((n, i) => (n && typeof n === 'object' ? { ...n, calendarDate: n.calendarDate ?? days[i] } : null))
+          .filter(Boolean)
+      }
+
+      const dailyRows = days
+        .map((date) => mapDaily(date, { daily, sleep, hrv }))
         .filter(dailyHasData)
         .map((row) => ({ ...row, user_id: userId, updated_at: now().toISOString() }))
 

@@ -10,16 +10,21 @@
 export const GARMIN_HOST = 'https://personal.connectapi.garmin.com'
 export const TOKEN_PATH = '/personalapitoken-service/personal-api/personal-api-key/token'
 
+// Range endpoints: one call covers the whole window (a per-day loop made ~90
+// calls on the first sync and Garmin answered 429). Field names verified
+// against github.com/Samiu1/garmin-connect-mcp src/tools/health.ts.
 export const ENDPOINTS = {
-  daily: (date) => `/usersummary-service/v2/dailysummaries?startDate=${date}&endDate=${date}`,
-  sleep: (date) => `/sleep-service/sleep/dailySleep?date=${date}`,
-  hrv: (date) => `/hrv-service/hrv/${date}`,
+  daily: ({ from, to }) => `/usersummary-service/v2/dailysummaries?startDate=${from}&endDate=${to}`,
+  sleep: ({ from, to }) => `/sleep-service/sleep/dailySleepSummariesByDate?startDate=${from}&endDate=${to}`,
+  hrv: ({ from, to }) => `/hrv-service/hrv/daily/${from}/${to}`,
   activities: ({ start = 0, limit = 20 } = {}) =>
     `/activitylist-service/activities/search/activities?start=${start}&limit=${limit}`,
 }
 
-export const FIRST_SYNC_DAYS = 30
-export const MAX_DAYS_PER_SYNC = 30
+/** Fallback when the sleep range call fails: one night at a time (proven path). */
+export const SLEEP_DAY_PATH = (date) => `/sleep-service/sleep/dailySleep?date=${date}`
+
+export const SYNC_DAYS = 30
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 
@@ -43,15 +48,12 @@ export function dateRange(from, to) {
 }
 
 /**
- * Which days to fetch. The last synced day is fetched again because it was
- * probably partial (synced mid-day). Capped so one call never hammers Garmin.
+ * Which days to fetch: always the last SYNC_DAYS days. With range endpoints
+ * that is still 3–4 calls, and re-reading recent days picks up values Garmin
+ * revises after the watch syncs (sleep, Body Battery).
  */
-export function planSyncWindow(lastSyncedDate, today) {
-  const earliest = addDays(today, -(MAX_DAYS_PER_SYNC - 1))
-  let from = isIsoDate(lastSyncedDate) ? lastSyncedDate : addDays(today, -(FIRST_SYNC_DAYS - 1))
-  if (from < earliest) from = earliest
-  if (from > today) from = today
-  return { from, to: today }
+export function planSyncWindow(today) {
+  return { from: addDays(today, -(SYNC_DAYS - 1)), to: today }
 }
 
 function get(obj, path) {
@@ -88,54 +90,65 @@ function pickStr(obj, ...paths) {
   return null
 }
 
-/** One health_daily row from that day's three responses (any may be null). */
 const DAY_KEYS = ['calendarDate', 'date', 'summaryDate', 'startDate']
 
-/**
- * A range endpoint answers with a list (or `{ dailySummaries: [...] }`-style
- * wrapper); take the item for `date`, else the only/first item.
- */
-export function pickDay(payload, date) {
-  if (payload == null || typeof payload !== 'object') return payload ?? null
-  let list = Array.isArray(payload) ? payload : null
-  if (!list) {
-    const inner = Object.values(payload).find((v) => Array.isArray(v) && v.some((x) => x && typeof x === 'object'))
-    if (inner && !DAY_KEYS.some((k) => typeof payload[k] === 'string')) list = inner
-  }
-  if (!list) return payload
-  const items = list.filter((x) => x && typeof x === 'object')
-  return (
-    items.find((x) => DAY_KEYS.some((k) => typeof x[k] === 'string' && x[k].slice(0, 10) === date)) ??
-    items[0] ??
-    null
-  )
+function dayOf(item) {
+  for (const k of DAY_KEYS) if (typeof item?.[k] === 'string') return item[k].slice(0, 10)
+  return null
 }
 
+/** The list inside a range reply: an array, or the first array in a wrapper object. */
+export function listFrom(payload) {
+  if (Array.isArray(payload)) return payload.filter((x) => x && typeof x === 'object')
+  if (payload && typeof payload === 'object' && !dayOf(payload)) {
+    const inner = Object.values(payload).find((v) => Array.isArray(v) && v.some((x) => x && typeof x === 'object'))
+    if (inner) return inner.filter((x) => x && typeof x === 'object')
+  }
+  return null
+}
+
+/**
+ * The item for `date` in a range reply, or the reply itself when it is a
+ * single day's object. Never another day's item.
+ */
+export function pickDay(payload, date) {
+  if (payload == null || typeof payload !== 'object') return null
+  const list = listFrom(payload)
+  if (!list) {
+    const d = dayOf(payload)
+    return d == null || d === date ? payload : null
+  }
+  const match = list.find((x) => dayOf(x) === date)
+  if (match) return match
+  return list.length === 1 && dayOf(list[0]) == null ? list[0] : null
+}
+
+/** One health_daily row for `date` from the range replies (any may be null). */
 export function mapDaily(date, { daily: dailyRaw, sleep: sleepRaw, hrv: hrvRaw } = {}) {
   const daily = pickDay(dailyRaw, date)
   const sleep = pickDay(sleepRaw, date)
   const hrv = pickDay(hrvRaw, date)
-  const sleepSeconds = pickNum(sleep, 'dailySleepDTO.sleepTimeSeconds', 'sleepTimeSeconds', 'sleepTimeInSeconds', 'durationInSeconds')
-  const row = {
+  const sleepSeconds = pickNum(sleep, 'sleepTimeSeconds', 'dailySleepDTO.sleepTimeSeconds')
+  return {
     date,
     source: 'garmin',
-    steps: pickInt(daily, 'totalSteps', 'steps', 'stepCount'),
-    active_kcal: pickInt(daily, 'activeKilocalories', 'activeCalories'),
-    resting_hr: pickInt(daily, 'restingHeartRate', 'restingHeartRateInBeatsPerMinute', 'restingHr'),
-    stress_avg: pickInt(daily, 'averageStressLevel', 'avgStressLevel', 'stressAvg'),
-    body_battery_high: pickInt(daily, 'bodyBatteryHighestValue', 'bodyBatteryHigh'),
-    body_battery_low: pickInt(daily, 'bodyBatteryLowestValue', 'bodyBatteryLow'),
+    steps: pickInt(daily, 'movement.steps', 'totalSteps'),
+    active_kcal: pickInt(daily, 'calories.burnedActive', 'activeKilocalories'),
+    resting_hr: pickInt(daily, 'heartRate.restingValue', 'restingHeartRate'),
+    stress_avg: pickInt(daily, 'stress.avgLevel', 'averageStressLevel'),
+    body_battery_high: pickInt(daily, 'bodyBattery.maxValue', 'bodyBatteryHighestValue'),
+    body_battery_low: pickInt(daily, 'bodyBattery.minValue', 'bodyBatteryLowestValue'),
     sleep_minutes: sleepSeconds == null ? null : Math.round(sleepSeconds / 60),
     sleep_score: pickInt(
       sleep,
-      'dailySleepDTO.sleepScores.overall.value',
       'sleepScores.overall.value',
-      'overallSleepScore',
+      'sleepScores.overall',
+      'dailySleepDTO.sleepScores.overall.value',
     ),
-    hrv_avg: pickInt(hrv, 'hrvSummary.lastNightAvg', 'lastNightAvg', 'hrvSummary.weeklyAvg'),
-    raw: { daily: dailyRaw ?? null, sleep: sleepRaw ?? null, hrv: hrvRaw ?? null },
+    hrv_avg: pickInt(hrv, 'lastNightAvg', 'hrvSummary.lastNightAvg', 'lastNightAverage'),
+    // The day's own items only — never the whole 30-day reply per row.
+    raw: { daily: daily ?? null, sleep: sleep ?? null, hrv: hrv ?? null },
   }
-  return row
 }
 
 /** True when a day row carries at least one real number (skip empty days). */

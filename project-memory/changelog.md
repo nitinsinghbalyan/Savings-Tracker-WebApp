@@ -68,6 +68,12 @@ now". Built a proof of connection, not the health design.
 - Deployed as `dpl_6ozDsUfF4vyat1TJ5oZfkRJR9PtJ`; `/api/garmin/sync` → 401
   without a token, `/` and `/settings/health` → 200, new `HealthBetaPage`
   chunk served. Waiting on the user's Sync now + endpoint check
+- **Second report from the phone:** connected; sleep (6h 57m, 7h 27m) and 2
+  workouts arrived, but steps / resting HR / HRV / Body Battery were blank,
+  and the endpoint check said `garmin_rate_limited`. Fixed: real v2 field
+  names, range endpoints (4 Garmin calls per sync instead of ~90), always the
+  last 30 days, per-night sleep fallback. Tests 0–10 + 7b pass. See
+  `error-history.md` 2026-12-13 (second row)
 
 ### Not done (manual follow-up)
 

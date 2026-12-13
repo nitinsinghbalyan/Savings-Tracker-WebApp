@@ -906,7 +906,7 @@ The app had no server code until session 97. Now:
 | Path | What |
 |------|------|
 | `api/garmin/sync.js` | Vercel Function (Node, `(req, res)`), `export default createHandler()`; `createHandler({ fetchImpl, createClientImpl, env, now })` is exported for tests. POST = sync, `GET ?probe=1` = endpoint check |
-| `api/_lib/garmin.js` | Pure helpers: `ENDPOINTS` map, `planSyncWindow`, `mapDaily`, `mapActivity`, `tokenFrom`, `describeShape`. `_` folders are not routes |
+| `api/_lib/garmin.js` | Pure helpers: `ENDPOINTS` map (range endpoints: v2 daily summaries, `dailySleepSummariesByDate`, `hrv/daily/{from}/{to}`, activities; `SLEEP_DAY_PATH` fallback), `planSyncWindow` (always last 30 days), `pickDay`, `mapDaily` (v2 nested names), `mapActivity`, `tokenFrom`, `describeShape`. `_` folders are not routes |
 | `src/lib/health.js` | Browser side: `syncGarmin()` (POST with the session token), `getGarminSyncState`, `getHealthDaily`, `getHealthWorkouts`, `shouldAutoSync`, `syncErrorMessage` |
 
 - `vercel.json` SPA rewrite changed from `"/(.*)"` to `"/((?!api/).*)"` so `/api/*` reaches functions. Re-check TC-52 (deep-link refresh) after deploy
