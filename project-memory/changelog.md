@@ -76,11 +76,21 @@ ink / accent / `.card`), not the canvas palette, so dark mode keeps working.
   preselected (TC-618…TC-620)
 - `vite build` passes; lint at the 22-error baseline
 
+### Deployed
+
+- `dpl_HxfdwQJeUQQbxzG6GJEb4EXrG5UU` (commit `4a3c9c8`), aliased to
+  `savings-tracker-azure.vercel.app` (2026-12-14). Also carries `e80c906`
+  (v2 field names, range endpoints) from session 97
+- Production checks: `/api/garmin/sync` without a token → `401
+  not_signed_in`; `/`, `/health`, `/health/sync`, `/health/activities`,
+  `/settings/health`, `/goals` → 200 HTML; `HealthRoutes`, `GarminAutoSync`,
+  `SyncPage`, `DayPage`, `ActivitiesPage`, `ProgressPage` chunks served as
+  `application/javascript` (TC-622). Note: a missing asset also returns 200
+  HTML through the SPA rewrite, so check the content type, not the status
+
 ### Not done (manual follow-up)
 
-- **Not deployed** — waiting for the user's go-ahead. The deploy will also
-  carry `e80c906` (v2 field names, range endpoints), which was pushed but
-  never deployed
+- ~~Not deployed~~ — **deployed**, see Deployed below
 - After deploy, run **`supabase/add_health_sync_details.sql`** in the
   Supabase SQL editor (until then: no history import, no recent-syncs log,
   no key-expiry date). `add_more_category_colors.sql` is still optional
