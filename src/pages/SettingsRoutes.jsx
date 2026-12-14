@@ -1,10 +1,9 @@
 import { lazy, Suspense } from 'react'
-import { Routes, Route } from 'react-router-dom'
+import { Navigate, Routes, Route } from 'react-router-dom'
 import SettingsPage from './SettingsPage'
 
 const CategoriesPage = lazy(() => import('./CategoriesPage'))
 const RecurringTransactionsPage = lazy(() => import('./RecurringTransactionsPage'))
-const HealthBetaPage = lazy(() => import('./HealthBetaPage'))
 
 function SettingsSubFallback() {
   return (
@@ -35,14 +34,8 @@ export default function SettingsRoutes() {
           </Suspense>
         }
       />
-      <Route
-        path="/settings/health"
-        element={
-          <Suspense fallback={<SettingsSubFallback />}>
-            <HealthBetaPage />
-          </Suspense>
-        }
-      />
+      {/* Session 97's "Garmin (beta)" page moved to the Health section. */}
+      <Route path="/settings/health" element={<Navigate to="/health/sync" replace />} />
     </Routes>
   )
 }

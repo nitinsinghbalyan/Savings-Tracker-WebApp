@@ -393,6 +393,7 @@ export default function TransactionsPage({ isTabActive = true }) {
       (prev) => {
         const next = new URLSearchParams(prev)
         next.delete('new')
+        next.delete('type')
         return next
       },
       { replace: true },
@@ -600,6 +601,7 @@ export default function TransactionsPage({ isTabActive = true }) {
             goals={goals}
             categoryUsage={categoryUsage}
             defaultCurrency={defaultCurrency}
+            initialType={searchParams.get('type') ?? 'expense'}
             onSubmit={handleSubmit}
             onError={handleFormError}
           />

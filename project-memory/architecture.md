@@ -1,6 +1,6 @@
 # Architecture
 
-**Last updated:** 2026-12-13 (v0.47)
+**Last updated:** 2026-12-14 (v0.48)
 
 ## Tech stack
 
@@ -921,5 +921,16 @@ The app had no server code until session 97. Now:
 
 | File | Status |
 |------|--------|
+| `add_health_sync_details.sql` | **NOT applied** (session 98). Adds `datasets jsonb`, `log jsonb`, `history_offset int`, `history_complete bool`, `key_expires_on date` to `health_sync_state`; idempotent, ends with `NOTIFY pgrst`. Without it the function falls back to the base columns (42703 / PGRST204) and the Sync screen shows a "run the migration" note instead of history and log |
 | `add_health_tables.sql` | **Applied on production 2026-12-13 (by the user, SQL editor).** Creates `health_daily` (unique user/source/date), `health_workouts` (unique user/source/external_id) and `health_sync_state` (PK user/source), each with `raw jsonb`, ENABLE + FORCE RLS, the four `users_*_own_<table>` policies and `REVOKE ALL … FROM anon`. Idempotent. Without it the Health page shows a setup message and the function returns `409 migration_missing`; finance tabs are unaffected |
 
+
+
+## Health tab and navigation (append session 98)
+
+- **Bottom bar:** Money · + · Health · More (`BottomNav.jsx`, `navSections.js`). Money links to the last money path (`rememberMoneyPath`, module variable, default `/summary`)
+- **Persistent tabs:** `/health` is a lazy tab like `/settings`; `NESTED_TABS = ['/settings','/health']` normalise sub-paths. Default route `/summary` stays eager
+- **Routes** (`src/pages/health/HealthRoutes.jsx`, absolute paths): `/health` (Today, eager in the chunk), `/health/day/:date`, `/health/activities`, `/health/activity/:id`, `/health/progress`, `/health/sync`; anything else → `/health`. `/settings/health` → `/health/sync`
+- **State:** `HealthSyncProvider` (`src/context/HealthSyncContext.jsx`) holds sync state, `syncNow`, and a `version` bumped after each sync; pages read with `useHealthQuery(load, version)`. `GarminAutoSync` (in `AppShell`) runs auto-sync outside the tab
+- **Data:** `src/lib/health.js` (bounded reads `getHealthDays`, `getWorkouts` paged by 1000, `getWorkout`, `getLatestWorkout`, `getWorkoutStats`; sync state; auto-sync prefs in localStorage `garmin-auto-sync`), `src/lib/healthStats.js` (pure maths/formatting; extras read from `raw`, so no migration)
+- **Server:** `api/garmin/sync.js` now records per-dataset status, a 10-entry log and history paging (see changelog session 98)

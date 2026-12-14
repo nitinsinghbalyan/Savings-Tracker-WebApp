@@ -1,20 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
+import { MONEY_TABS } from '../lib/navSections'
 
 // Mobile navigation merged into the title row (session 90). The active tab IS
 // the page title — large, in the display face — and the other tabs sit beside
 // it in small type, swipeable when they overflow. Replaces the two-row header
 // (title above an 11px segmented control) and the Summary/Month,
 // Activity/Ledger, Settings/More naming mismatch between the two.
-const tabs = [
-  { to: '/summary', label: 'Month', activeLabel: 'Month' },
-  { to: '/goals', label: 'Goals', activeLabel: 'Goals' },
-  { to: '/worth', label: 'Worth', activeLabel: 'Worth' },
-  { to: '/transactions', label: 'Ledger', activeLabel: 'Ledger' },
-  { to: '/settings', label: 'More', activeLabel: 'Settings' },
-]
-
-export default function SegmentedTabs() {
+export default function SegmentedTabs({ tabs = MONEY_TABS }) {
   const { pathname } = useLocation()
   const navRef = useRef(null)
   // Fade the right edge only while there is more strip to scroll to.
@@ -55,10 +48,11 @@ export default function SegmentedTabs() {
       }
       aria-label="Main navigation"
     >
-      {tabs.map(({ to, label, activeLabel }) => (
+      {tabs.map(({ to, label, activeLabel, end }) => (
         <NavLink
           key={to}
           to={to}
+          end={end}
           className={({ isActive }) =>
             `flex min-h-11 shrink-0 items-end whitespace-nowrap pb-2 leading-none transition ${
               isActive

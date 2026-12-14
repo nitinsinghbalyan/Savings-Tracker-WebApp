@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router-dom'
-import { Target, BarChart3, Settings, Landmark } from 'lucide-react'
+import { Target, BarChart3, Settings, Landmark, Activity } from 'lucide-react'
 import { useAuth } from '../hooks/useAuth'
 import RupeeIcon from './icons/RupeeIcon'
 
@@ -8,6 +8,7 @@ const tabs = [
   { to: '/goals', label: 'Goals', icon: Target },
   { to: '/worth', label: 'Worth', icon: Landmark },
   { to: '/transactions', label: 'Activity', icon: RupeeIcon },
+  { to: '/health', label: 'Health', icon: Activity },
   { to: '/settings', label: 'Settings', icon: Settings },
 ]
 
@@ -21,7 +22,7 @@ export default function SidebarNav() {
     >
       <div className="border-b border-slate-100 px-5 py-5">
         <p className="text-lg font-bold text-slate-900">Savings Tracker</p>
-        <p className="mt-0.5 text-xs text-slate-500">Goals &amp; finances</p>
+        <p className="mt-0.5 text-xs text-slate-500">Money &amp; health</p>
       </div>
 
       <nav className="flex flex-1 flex-col gap-1 px-3 py-4">

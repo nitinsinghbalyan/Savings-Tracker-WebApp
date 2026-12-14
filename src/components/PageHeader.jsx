@@ -5,11 +5,11 @@ import SegmentedTabs from './SegmentedTabs'
 // actions sit on the right, and the real <h1> stays for screen readers. On
 // desktop the sidebar carries navigation, so the header shows the title and
 // subtitle on a card ground with a hairline rule.
-export default function PageHeader({ title, subtitle, children }) {
+export default function PageHeader({ title, subtitle, tabs, children }) {
   return (
     <header className="safe-top sticky top-0 z-40 bg-paper-sunk lg:border-b lg:border-ink-rule lg:bg-paper-card">
       <div className="mx-auto flex max-w-content items-end justify-between gap-3 px-[18px] pb-1.5 pt-1.5 lg:items-baseline lg:px-8 lg:py-4">
-        <SegmentedTabs />
+        <SegmentedTabs tabs={tabs} />
         <div className="sr-only min-w-0 lg:not-sr-only">
           <h1 className="truncate font-display text-2xl font-semibold tracking-[-0.02em] text-ink">
             {title}

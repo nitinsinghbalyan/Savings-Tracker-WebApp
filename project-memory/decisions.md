@@ -1,9 +1,15 @@
 # Decision Log
 
-**Last updated:** 2026-12-13 (v0.47)
+**Last updated:** 2026-12-14 (v0.48)
 
 | Date | Decision | Rationale | Alternatives considered |
 |------|----------|-----------|-------------------------|
+| 2026-12-14 | Health screens use the app's tokens, not the design canvas palette | Keeps dark mode and the rest of the app consistent; the canvas's pastel tiles map to the existing tint pairs | Copy the canvas hexes (no dark mode, a second palette to maintain) |
+| 2026-12-14 | Bottom bar becomes Money · + · Health · More; Money remembers the last money tab | User's choice ("as designed"). The four money tabs stay reachable from the top segmented tabs | Keep four money tabs and add Health as a fifth (crowded at 375px) |
+| 2026-12-14 | Garmin sync is **per dataset**: one 429 makes a partial sync, not a failed one, and only answered datasets' columns are written | Session 97's phone report: one rate-limited endpoint blanked the whole sync. Writing only answered columns keeps yesterday's HRV when HRV is limited today | All-or-nothing sync (loses good data); write every column (blanks saved values with null) |
+| 2026-12-14 | History import = one extra page of 100 activities per sync until a short page | Progress needs past years, but Garmin's limits are unpublished, so one call per sync stays gentle | Import everything on the first sync (likely 429s) |
+| 2026-12-14 | Health ships in two phases; Activity detail uses summary data until FIT parsing | User's choice. FIT parsing (map, splits, zones) is a separate, larger piece | One big release |
+| 2026-12-14 | Key expiry is a date the user types | Garmin's API does not expose the key's expiry | Guess one year from first sync |
 | 2026-12-13 | Garmin sync uses **range endpoints** and always re-reads the **last 30 days** (4 calls per sync) | The per-day loop hit Garmin's rate limit on the first sync. Re-reading 30 days is still 4 calls, picks up values Garmin revises after a watch sync, and repairs rows stored with an older mapping without a backfill job | Incremental per-day sync from the last synced date (90 calls on first run, blank rows never repaired); a separate one-off backfill |
 | 2026-12-13 | Garmin data comes in through Garmin's official **Personal API key**, pulled by a Vercel Function | Free for any Garmin Connect account since Oct 2026, no partner approval, own-use terms fit a personal tracker. The key stays in a Vercel env var the user adds themselves; it never reaches the browser, the repo or the chat | Unofficial `garminconnect`-style libraries that log in with the Garmin password (breaks on MFA/captcha, against terms, stores a password); Garmin Health API partner programme (business approval, webhooks — overkill for one user) |
 | 2026-12-13 | The sync runs **as the signed-in user**: the function verifies the Supabase JWT and writes through a client carrying it, so RLS (`user_id = auth.uid()`) applies | No service-role key means no new secret that can bypass RLS, and a forged request can only ever write the caller's own rows | Service-role key in Vercel (needed later for a scheduled sync with nobody signed in) |

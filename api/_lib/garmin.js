@@ -26,6 +26,80 @@ export const SLEEP_DAY_PATH = (date) => `/sleep-service/sleep/dailySleep?date=${
 
 export const SYNC_DAYS = 30
 
+/** Older activity summaries pulled per sync until Garmin returns a short page. */
+export const HISTORY_PAGE = 100
+
+/** Recent syncs kept in health_sync_state.log. */
+export const LOG_LIMIT = 10
+
+/**
+ * Which health_daily columns each dataset owns. A partial sync writes only
+ * the columns of datasets that answered, so a 429 on HRV never blanks the
+ * HRV already saved.
+ */
+export const DATASET_FIELDS = {
+  daily: ['steps', 'active_kcal', 'resting_hr', 'stress_avg', 'body_battery_high', 'body_battery_low'],
+  sleep: ['sleep_minutes', 'sleep_score'],
+  hrv: ['hrv_avg'],
+}
+
+export const DATASET_LABELS = {
+  daily: 'Daily stats',
+  sleep: 'Sleep',
+  hrv: 'HRV',
+  activities: 'Activities',
+}
+
+/** `ok` | `empty` | `rate_limited` | `failed:<status>` from one Garmin reply. */
+export function datasetStatus(status, body) {
+  if (status === 429) return 'rate_limited'
+  if (status < 200 || status >= 300) return `failed:${status}`
+  if (body == null) return 'empty'
+  if (Array.isArray(body)) return body.length ? 'ok' : 'empty'
+  if (typeof body === 'object') return Object.keys(body).length ? 'ok' : 'empty'
+  return 'ok'
+}
+
+/** True when the dataset answered (with or without data). */
+export function datasetAnswered(status) {
+  return status === 'ok' || status === 'empty'
+}
+
+/**
+ * Keep only the columns of datasets that answered, plus `raw` merged over the
+ * day's saved raw (so a failed dataset keeps its last good copy).
+ */
+export function rowForDatasets(row, answered, savedRaw = null) {
+  const out = { date: row.date, source: row.source }
+  const raw = savedRaw && typeof savedRaw === 'object' ? { ...savedRaw } : {}
+  for (const [name, fields] of Object.entries(DATASET_FIELDS)) {
+    if (!answered[name]) continue
+    for (const f of fields) out[f] = row[f]
+    raw[name] = row.raw?.[name] ?? null
+  }
+  out.raw = raw
+  return out
+}
+
+/** One line for the Recent syncs list. Statuses only, never values. */
+export function logMessage(datasets) {
+  const entries = Object.entries(datasets)
+  const limited = entries.filter(([, s]) => s === 'rate_limited').map(([n]) => DATASET_LABELS[n] ?? n)
+  const failed = entries.filter(([, s]) => String(s).startsWith('failed')).map(([n]) => DATASET_LABELS[n] ?? n)
+  if (!limited.length && !failed.length) return { outcome: 'ok', message: 'All data synced' }
+  const parts = []
+  if (limited.length) parts.push(`${limited.join(', ')}: limited by Garmin (429)`)
+  if (failed.length) parts.push(`${failed.join(', ')}: Garmin did not answer`)
+  const anyAnswered = entries.some(([, s]) => datasetAnswered(s))
+  return { outcome: anyAnswered ? 'partial' : 'failed', message: parts.join(' · ') }
+}
+
+/** Prepend a log entry, newest first, capped at LOG_LIMIT. */
+export function appendLog(log, entry) {
+  const list = Array.isArray(log) ? log.filter((x) => x && typeof x === 'object') : []
+  return [entry, ...list].slice(0, LOG_LIMIT)
+}
+
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 
 export function isIsoDate(value) {

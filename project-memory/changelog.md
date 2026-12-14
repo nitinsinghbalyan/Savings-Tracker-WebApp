@@ -1,6 +1,95 @@
 # Changelog
 
-**Last updated:** 2026-12-13 (v0.47)
+**Last updated:** 2026-12-14 (v0.48)
+
+## 2026-12-14 (session 98 — Health section, phase 1)
+
+The user linked their design canvas "Personal tracker: health and workouts"
+(9 phone screens) and asked to implement it. They chose **two phases**, the
+bottom bar **as designed** (Money · + · Health · More), and **summary data now,
+FIT files later**. Phase 1 = Today, Daily stats, Activities, Activity detail,
+Progress, Garmin sync and the + sheet. Built with the app's own tokens (paper /
+ink / accent / `.card`), not the canvas palette, so dark mode keeps working.
+
+### Added
+
+- **Bottom bar** (`BottomNav.jsx`): Money (returns to the last money tab used,
+  default `/summary`, active on Summary / Goals / Worth / Ledger) · **+** ·
+  Health · More (`/settings`). `navSections.js` holds the path sets and tab
+  lists. Sidebar gains Health ("Money & health")
+- **+ sheet** (`AddSheet.jsx`): Expense / Income / Transfer open
+  `/transactions?new=1&type=<t>`; `TransactionForm` takes `initialType`
+  (the reset key includes it). Health line: watch data arrives by itself;
+  Log weight / Add workout come in phase 2
+- **Health tab** (`src/pages/health/`, lazy persistent tab at `/health`,
+  Today eager inside it; `HealthSyncProvider` shares state + sync):
+  - `/health` **Today** — status chip, 4 pastel tiles (sleep + bedtime, body
+    battery + charge, resting HR + 7-day avg, HRV), steps vs 10,000,
+    intensity minutes this week /150, this-week card with Mon–Sun bars,
+    latest workout
+  - `/health/day/:date` **Daily stats** — partial-sync banner, day pager,
+    sleep card with stages and bed/wake times, 7 tiles with sparklines, a
+    dashed "Not synced yet · Last: X" tile for data Garmin did not send,
+    last 7 nights (pink under 7 h)
+  - `/health/activities` — sport chips, month pager with totals, day groups,
+    10/50 per page
+  - `/health/activity/:id` — 6-stat grid, details, "Not sent by Garmin",
+    FIT-update note
+  - `/health/progress` — sport + Weeks/Months/Year, summary with change,
+    12-bucket bars, this year vs last (cumulative), month calendar + streak
+  - `/health/sync` **Garmin sync** — hero in 7 states (setup, never, syncing,
+    ok, partial, failed, key expiring), What syncs rows with per-dataset
+    status, History import, Connection (editable key-expiry date), Auto-sync
+    (30 min / 1 h / 3 h + on open, per device), Recent syncs, endpoint check
+- `GarminAutoSync` in `AppShell`: after sign-in, checks 3 s after open, every
+  5 min and on returning to the tab; only for someone who has synced before
+- `src/lib/healthStats.js` (pure): sports, formatting, raw extras, buckets,
+  cumulative year, calendar, streak
+- **Server:** partial syncs — each dataset (daily, sleep, HRV, activities)
+  records `ok` / `rate_limited` / `failed:<n>` / `empty`; a 429 on one no
+  longer fails the whole sync, and only answered datasets' columns are
+  written (raw merged over the saved copy). History import pulls one older
+  page of 100 activities per sync until a short page. Last 10 syncs logged
+- `supabase/add_health_sync_details.sql` — `datasets`, `log`,
+  `history_offset`, `history_complete`, `key_expires_on` on
+  `health_sync_state`. Without it the function falls back to the old columns
+
+### Changed
+
+- Settings row "Garmin (beta)" → **Garmin sync** → `/health/sync`;
+  `/settings/health` redirects there. `HealthBetaPage.jsx` removed (folded
+  into the Sync screen)
+- `SegmentedTabs` / `PageHeader` take a `tabs` prop (Health: Today ·
+  Activities · Progress)
+
+### Verified
+
+- Function tests (scratchpad fake Garmin + fake Supabase): all earlier cases
+  plus HRV 429 → partial with saved HRV kept, all 429 → `garmin_rate_limited`
+  logged, history paging 100 → 230 → complete, log capped at 10, works
+  without the new columns (TC-613…TC-616)
+- `healthStats` unit tests: buckets across a year boundary, cumulative,
+  calendar, streak, missing raw fields (TC-617)
+- Harness at 375px, 24 cases light + dark (every screen, all sync states,
+  empty account, missing activity, Add sheet, form type): no overflow, no
+  console errors; Money/Health highlight correct; Income/Transfer open
+  preselected (TC-618…TC-620)
+- `vite build` passes; lint at the 22-error baseline
+
+### Not done (manual follow-up)
+
+- **Not deployed** — waiting for the user's go-ahead. The deploy will also
+  carry `e80c906` (v2 field names, range endpoints), which was pushed but
+  never deployed
+- After deploy, run **`supabase/add_health_sync_details.sql`** in the
+  Supabase SQL editor (until then: no history import, no recent-syncs log,
+  no key-expiry date). `add_more_category_colors.sql` is still optional
+- Not seen with real Garmin data (behind sign-in): TC-609, TC-610, TC-621
+- **Phase 2 not started:** fitness Goals, New goal, Log weight, add a workout
+  by hand. **FIT files not started:** route map, splits, pace/HR chart, HR
+  zones, best efforts
+- Goal contribution history (session 96 ask) still not started; seller
+  website on hold
 
 ## 2026-12-13 (session 97 — Garmin connection, proof of concept)
 

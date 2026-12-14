@@ -12,19 +12,25 @@
 import { createClient } from '@supabase/supabase-js'
 import {
   ENDPOINTS,
-  addDays,
   GARMIN_HOST,
+  HISTORY_PAGE,
   SLEEP_DAY_PATH,
   TOKEN_PATH,
   activitiesFrom,
+  addDays,
+  appendLog,
   dailyHasData,
+  datasetAnswered,
+  datasetStatus,
   dateRange,
   describeShape,
   isIsoDate,
+  logMessage,
   mapActivity,
   mapDaily,
   pickDay,
   planSyncWindow,
+  rowForDatasets,
   tokenFrom,
 } from '../_lib/garmin.js'
 
@@ -32,16 +38,101 @@ const TOKEN_TTL_MS = 23 * 60 * 60 * 1000 // Garmin's token lasts 24 h
 const SLEEP_FALLBACK_CONCURRENCY = 2
 
 class GarminError extends Error {
-  constructor(code, status, message) {
+  constructor(code, status, message, datasets = null) {
     super(message ?? code)
     this.code = code
     this.status = status
+    this.datasets = datasets
   }
 }
+
+const FAILURE_MESSAGES = {
+  garmin_key_invalid: 'Garmin rejected the key',
+  garmin_rate_limited: 'Limited by Garmin (429)',
+  garmin_unavailable: 'No response from Garmin',
+  garmin_unexpected_response: 'Garmin sent something unexpected',
+  migration_missing: 'Health tables missing',
+  sync_failed: 'Sync failed',
+}
+
+const BASE_STATE_COLUMNS = 'last_synced_date, last_synced_at'
+const DETAIL_STATE_COLUMNS = 'datasets, log, history_offset, history_complete'
 
 function isMissingTable(error) {
   const code = String(error?.code ?? '')
   return code === '42P01' || code === 'PGRST205'
+}
+
+/** add_health_sync_details.sql not run yet: the detail columns are missing. */
+function isMissingColumn(error) {
+  const code = String(error?.code ?? '')
+  return code === '42703' || code === 'PGRST204'
+}
+
+/**
+ * The user's sync state. `hasDetails` is false until the details migration
+ * runs; the sync then works as before, without history import or the log.
+ */
+async function loadState(db, userId) {
+  const query = (columns) =>
+    db.from('health_sync_state').select(columns).eq('user_id', userId).eq('source', 'garmin').maybeSingle()
+  let { data, error } = await query(`${BASE_STATE_COLUMNS}, ${DETAIL_STATE_COLUMNS}`)
+  let hasDetails = true
+  if (error && isMissingColumn(error)) {
+    hasDetails = false
+    ;({ data, error } = await query(BASE_STATE_COLUMNS))
+  }
+  if (error) {
+    if (isMissingTable(error)) return { missingTable: true }
+    throw error
+  }
+  return {
+    exists: Boolean(data),
+    hasDetails,
+    datasets: data?.datasets && typeof data.datasets === 'object' ? data.datasets : {},
+    log: Array.isArray(data?.log) ? data.log : [],
+    historyOffset: Number.isInteger(data?.history_offset) ? data.history_offset : 0,
+    historyComplete: data?.history_complete === true,
+  }
+}
+
+/** Upsert the state row; the detail columns only when they exist. */
+async function saveState(db, userId, state, { base, details }) {
+  const row = { user_id: userId, source: 'garmin', ...base }
+  const upsert = (r) => db.from('health_sync_state').upsert(r, { onConflict: 'user_id,source' })
+  if (state.hasDetails) {
+    const { error } = await upsert({ ...row, ...details })
+    if (!error) return
+    if (!isMissingColumn(error)) throw error
+  }
+  const { error } = await upsert(row)
+  if (error) throw error
+}
+
+/** Saved `raw` per date for the sync window, to merge partial replies into. */
+async function loadSavedRaw(db, userId, from, to) {
+  const { data, error } = await db
+    .from('health_daily')
+    .select('date, raw')
+    .eq('user_id', userId)
+    .eq('source', 'garmin')
+    .gte('date', from)
+    .lte('date', to)
+  if (error) throw error
+  return new Map((data ?? []).map((r) => [r.date, r.raw]))
+}
+
+/** Per-dataset status plus when it last answered. */
+function mergeDatasets(previous, statuses, syncedAt) {
+  const out = { ...(previous && typeof previous === 'object' ? previous : {}) }
+  for (const [name, status] of Object.entries(statuses)) {
+    const before = out[name] && typeof out[name] === 'object' ? out[name] : {}
+    out[name] = {
+      status,
+      last_ok_at: syncedAt && datasetAnswered(status) ? syncedAt : before.last_ok_at ?? null,
+    }
+  }
+  return out
 }
 
 async function readJson(response) {
@@ -96,16 +187,7 @@ export function createHandler({
       tokenCache = null
       throw new GarminError('garmin_key_invalid', 502, `Garmin returned ${response.status} for ${path.split('?')[0]}`)
     }
-    if (response.status === 429) {
-      throw new GarminError('garmin_rate_limited', 502, `Garmin returned 429 for ${path.split('?')[0]}`)
-    }
     return { status: response.status, ok: response.ok, body: response.ok ? await readJson(response) : null }
-  }
-
-  /** Fetch one endpoint, tolerating a 404/5xx for that day (returns null). */
-  async function tryGet(token, path) {
-    const { ok, body } = await garminGet(token, path)
-    return ok ? body : null
   }
 
   async function mapLimit(items, limit, fn) {
@@ -170,10 +252,19 @@ export function createHandler({
     const clientToday = body.today ?? url.searchParams.get('today')
     const today = isIsoDate(clientToday) ? clientToday : now().toISOString().slice(0, 10)
 
+    let stateForError = null
     try {
+      const probe = url.searchParams.get('probe') === '1'
+      if (!probe) {
+        // Confirms the migration ran before calling Garmin, and reads the
+        // history-import position when add_health_sync_details.sql has run.
+        const state = await loadState(db, userId)
+        if (state.missingTable) return send(409, { error: 'migration_missing' })
+        stateForError = state
+      }
       const token = await getGarminToken(apiKey)
 
-      if (url.searchParams.get('probe') === '1') {
+      if (probe) {
         const day = isIsoDate(url.searchParams.get('date'))
           ? url.searchParams.get('date')
           : new Date(new Date(`${today}T00:00:00Z`).getTime() - 86400000).toISOString().slice(0, 10)
@@ -191,46 +282,87 @@ export function createHandler({
         return send(200, { probe: true, date: day, token: 'ok', checks })
       }
 
-      // Confirms the migration ran before calling Garmin.
-      const { error: stateError } = await db
-        .from('health_sync_state')
-        .select('last_synced_date')
-        .eq('user_id', userId)
-        .eq('source', 'garmin')
-        .maybeSingle()
-      if (stateError) {
-        if (isMissingTable(stateError)) return send(409, { error: 'migration_missing' })
-        throw stateError
-      }
-
+      const state = stateForError
       const { from, to } = planSyncWindow(today)
       const days = dateRange(from, to)
+      const statuses = {}
 
-      // Sequential on purpose: four calls, gentle on an unpublished rate limit.
-      const daily = await tryGet(token, ENDPOINTS.daily({ from, to }))
-      const hrv = await tryGet(token, ENDPOINTS.hrv({ from, to }))
-      let sleep = await tryGet(token, ENDPOINTS.sleep({ from, to }))
-      if (!days.some((date) => pickDay(sleep, date) != null)) {
-        // Range call refused, or no night in it could be matched to a date:
-        // fall back to one night at a time (the path proven on production).
+      // Sequential on purpose: four or five calls, gentle on an unpublished
+      // rate limit. Each dataset fails on its own (a 429 on HRV keeps the
+      // rest of the sync).
+      const dailyReply = await garminGet(token, ENDPOINTS.daily({ from, to }))
+      statuses.daily = datasetStatus(dailyReply.status, dailyReply.body)
+      const hrvReply = await garminGet(token, ENDPOINTS.hrv({ from, to }))
+      statuses.hrv = datasetStatus(hrvReply.status, hrvReply.body)
+      const sleepReply = await garminGet(token, ENDPOINTS.sleep({ from, to }))
+      statuses.sleep = datasetStatus(sleepReply.status, sleepReply.body)
+      let sleep = sleepReply.ok ? sleepReply.body : null
+      const sleepMatched = days.some((date) => pickDay(sleep, date) != null)
+      // Range call refused (not rate-limited) or no night matched a date:
+      // fall back to one night at a time (the path proven on production).
+      if (!sleepMatched && sleepReply.status !== 429 && sleepReply.status < 500) {
         const nights = await mapLimit(days, SLEEP_FALLBACK_CONCURRENCY, (date) =>
-          tryGet(token, SLEEP_DAY_PATH(date)),
+          garminGet(token, SLEEP_DAY_PATH(date)),
         )
         sleep = nights
-          .map((n, i) => (n && typeof n === 'object' ? { ...n, calendarDate: n.calendarDate ?? days[i] } : null))
+          .map((n, i) =>
+            n.ok && n.body && typeof n.body === 'object'
+              ? { ...n.body, calendarDate: n.body.calendarDate ?? days[i] }
+              : null,
+          )
           .filter(Boolean)
+        if (sleep.length) statuses.sleep = 'ok'
+        else if (nights.some((n) => n.status === 429)) statuses.sleep = 'rate_limited'
+        else if (nights.every((n) => n.ok)) statuses.sleep = 'empty'
+        else statuses.sleep = `failed:${nights.find((n) => !n.ok)?.status ?? 0}`
       }
 
-      const dailyRows = days
-        .map((date) => mapDaily(date, { daily, sleep, hrv }))
-        .filter(dailyHasData)
-        .map((row) => ({ ...row, user_id: userId, updated_at: now().toISOString() }))
+      const activitiesReply = await garminGet(token, ENDPOINTS.activities({ start: 0, limit: 30 }))
+      statuses.activities = datasetStatus(activitiesReply.status, activitiesReply.body)
 
-      const activitiesPayload = await tryGet(token, ENDPOINTS.activities({ start: 0, limit: 30 }))
-      const workoutRows = activitiesFrom(activitiesPayload)
-        .map(mapActivity)
-        .filter((w) => w && (!w.started_at || w.started_at.slice(0, 10) >= from))
-        .map((w) => ({ ...w, user_id: userId, updated_at: now().toISOString() }))
+      // History import: one older page per sync until Garmin returns a short one.
+      let historyRows = []
+      let historyOffset = state.historyOffset
+      let historyComplete = state.historyComplete
+      if (state.hasDetails && !historyComplete && datasetAnswered(statuses.activities)) {
+        const page = await garminGet(token, ENDPOINTS.activities({ start: historyOffset, limit: HISTORY_PAGE }))
+        if (page.ok) {
+          const list = activitiesFrom(page.body)
+          historyRows = list.map(mapActivity).filter(Boolean)
+          historyOffset += list.length
+          historyComplete = list.length < HISTORY_PAGE
+        }
+      }
+
+      const answered = Object.fromEntries(Object.entries(statuses).map(([k, v]) => [k, datasetAnswered(v)]))
+      if (!Object.values(answered).some(Boolean)) {
+        // Nothing answered: a failed sync, reported as before.
+        const limited = Object.values(statuses).includes('rate_limited')
+        throw new GarminError(
+          limited ? 'garmin_rate_limited' : 'garmin_unavailable',
+          502,
+          limited ? 'Garmin returned 429 for every dataset' : 'Garmin did not answer any dataset',
+          statuses,
+        )
+      }
+
+      const syncedAt = now().toISOString()
+      const savedRaw = await loadSavedRaw(db, userId, from, to)
+      const dailyRows = days
+        .map((date) => mapDaily(date, { daily: dailyReply.ok ? dailyReply.body : null, sleep, hrv: hrvReply.ok ? hrvReply.body : null }))
+        .map((row) => rowForDatasets(row, answered, savedRaw.get(row.date)))
+        .filter(dailyHasData)
+        .map((row) => ({ ...row, user_id: userId, updated_at: syncedAt }))
+
+      const recent = answered.activities
+        ? activitiesFrom(activitiesReply.body)
+            .map(mapActivity)
+            .filter((w) => w && (!w.started_at || w.started_at.slice(0, 10) >= from))
+        : []
+      // One row per activity even when the recent list and history page overlap.
+      const byId = new Map()
+      for (const w of [...historyRows, ...recent]) byId.set(w.external_id, w)
+      const workoutRows = [...byId.values()].map((w) => ({ ...w, user_id: userId, updated_at: syncedAt }))
 
       if (dailyRows.length) {
         const { error } = await db
@@ -245,51 +377,64 @@ export function createHandler({
         if (error) throw error
       }
 
-      const syncedAt = now().toISOString()
-      const { error: saveStateError } = await db.from('health_sync_state').upsert(
-        {
-          user_id: userId,
-          source: 'garmin',
+      const { outcome, message } = logMessage(statuses)
+      const datasets = mergeDatasets(state.datasets, statuses, syncedAt)
+      await saveState(db, userId, state, {
+        base: {
           last_synced_date: to,
           last_synced_at: syncedAt,
           last_error: null,
           updated_at: syncedAt,
         },
-        { onConflict: 'user_id,source' },
-      )
-      if (saveStateError) throw saveStateError
+        details: {
+          datasets,
+          log: appendLog(state.log, { at: syncedAt, outcome, message }),
+          history_offset: historyOffset,
+          history_complete: historyComplete,
+        },
+      })
 
       return send(200, {
         ok: true,
+        partial: outcome !== 'ok',
         from,
         to,
         days: dailyRows.length,
         workouts: workoutRows.length,
+        datasets: statuses,
+        history: state.hasDetails ? { offset: historyOffset, complete: historyComplete } : null,
         lastSyncedAt: syncedAt,
       })
     } catch (err) {
       const code = err instanceof GarminError ? err.code : isMissingTable(err) ? 'migration_missing' : 'sync_failed'
+      const at = now().toISOString()
       // Best-effort: remember the failure so the app can show it.
-      await db
-        .from('health_sync_state')
-        .upsert(
-          {
-            user_id: userId,
-            source: 'garmin',
-            last_error: code,
-            updated_at: now().toISOString(),
+      if (stateForError && !stateForError.missingTable) {
+        const failed = err instanceof GarminError && err.datasets ? err.datasets : null
+        await saveState(db, userId, stateForError, {
+          base: { last_error: code, updated_at: at },
+          details: {
+            log: appendLog(stateForError.log, { at, outcome: 'failed', message: FAILURE_MESSAGES[code] ?? 'Sync failed' }),
+            ...(failed ? { datasets: mergeDatasets(stateForError.datasets, failed, null) } : {}),
           },
-          { onConflict: 'user_id,source' },
-        )
-        .then(
-          () => {},
-          () => {},
-        )
+        }).catch(() => {})
+      } else {
+        await db
+          .from('health_sync_state')
+          .upsert({ user_id: userId, source: 'garmin', last_error: code, updated_at: at }, { onConflict: 'user_id,source' })
+          .then(
+            () => {},
+            () => {},
+          )
+      }
       const status = err instanceof GarminError ? err.status : code === 'migration_missing' ? 409 : 500
       // `detail` carries Garmin's status code and path, never the key or token.
       const detail = err instanceof GarminError ? err.message : undefined
       console.error('[garmin/sync]', code, detail ?? err?.message ?? err)
-      return send(status, detail ? { error: code, detail } : { error: code })
+      const payload = { error: code }
+      if (detail) payload.detail = detail
+      if (err instanceof GarminError && err.datasets) payload.datasets = err.datasets
+      return send(status, payload)
     }
   }
 }

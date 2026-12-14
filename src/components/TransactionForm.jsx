@@ -91,6 +91,7 @@ export default function TransactionForm({
   goals = [],
   categoryUsage = [],
   defaultCurrency = 'INR',
+  initialType = 'expense',
   onSubmit,
   onError,
 }) {
@@ -150,7 +151,7 @@ export default function TransactionForm({
     [selectableCategories, categoryUsage],
   )
   const resetKey = open
-    ? `${transaction?.id ?? 'new'}:${activeAccounts.map((a) => a.id).join(',')}:${expenseCategories.map((c) => c.id).join(',')}:${incomeCategories.map((c) => c.id).join(',')}:${defaultCurrency}`
+    ? `${transaction?.id ?? `new-${initialType}`}:${activeAccounts.map((a) => a.id).join(',')}:${expenseCategories.map((c) => c.id).join(',')}:${incomeCategories.map((c) => c.id).join(',')}:${defaultCurrency}`
     : 'closed'
   const lastResetKeyRef = useRef('')
 
@@ -183,13 +184,15 @@ export default function TransactionForm({
       setStep('amount')
       setValues({
         ...emptyForm(defaultCurrency),
+        // The Add sheet opens Expense, Income or Transfer directly.
+        type: ['expense', 'income', 'transfer'].includes(initialType) ? initialType : 'expense',
         account_id: firstAccount?.id ?? '',
         currency: firstAccount?.currency ?? defaultCurrency,
         category_id: '',
         goal_id: '',
       })
     }
-  }, [open, resetKey, transaction, activeAccounts, expenseCategories, incomeCategories, defaultCurrency])
+  }, [open, resetKey, transaction, activeAccounts, expenseCategories, incomeCategories, defaultCurrency, initialType])
 
   if (!open) return null
 

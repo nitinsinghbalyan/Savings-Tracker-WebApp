@@ -284,11 +284,11 @@ export default function SettingsPage() {
 
         <SettingsSection title="Health">
           <Link
-            to="/settings/health"
+            to="/health/sync"
             className="flex w-full items-center gap-3 px-4 py-3.5 text-left transition hover:bg-slate-50"
           >
             <Activity className="h-5 w-5 shrink-0 text-slate-400" aria-hidden="true" />
-            <span className="flex-1 text-sm font-medium text-slate-900">Garmin (beta)</span>
+            <span className="flex-1 text-sm font-medium text-slate-900">Garmin sync</span>
             <ChevronRight className="h-4 w-4 text-slate-400" aria-hidden="true" />
           </Link>
         </SettingsSection>

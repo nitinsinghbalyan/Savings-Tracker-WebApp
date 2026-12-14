@@ -7,20 +7,26 @@ const HomePage = lazy(() => import('../pages/HomePage'))
 const TransactionsPage = lazy(() => import('../pages/TransactionsPage'))
 const SettingsRoutes = lazy(() => import('../pages/SettingsRoutes'))
 const NetWorthPage = lazy(() => import('../pages/NetWorthPage'))
+const HealthRoutes = lazy(() => import('../pages/health/HealthRoutes'))
 
 const TABS = [
   { path: '/summary', Component: SummaryPage },
   { path: '/goals', Component: HomePage },
   { path: '/worth', Component: NetWorthPage },
   { path: '/transactions', Component: TransactionsPage },
+  { path: '/health', Component: HealthRoutes },
   { path: '/settings', Component: SettingsRoutes },
 ]
+
+// Tabs that own nested routes (/settings/categories, /health/day/…).
+const NESTED_TABS = ['/settings', '/health']
 
 const TAB_PATHS = TABS.map((tab) => tab.path)
 
 function normalizeTabPath(pathname) {
   const path = pathname.replace(/\/+$/, '') || '/'
-  if (path === '/settings' || path.startsWith('/settings/')) return '/settings'
+  const nested = NESTED_TABS.find((tab) => path === tab || path.startsWith(`${tab}/`))
+  if (nested) return nested
   return TAB_PATHS.includes(path) ? path : '/summary'
 }
 
@@ -47,7 +53,7 @@ export default function PersistentTabs() {
 
   useEffect(() => {
     const normalized = pathname.replace(/\/+$/, '') || '/'
-    if (!TAB_PATHS.includes(normalized) && !normalized.startsWith('/settings/')) {
+    if (!TAB_PATHS.includes(normalized) && !NESTED_TABS.some((tab) => normalized.startsWith(`${tab}/`))) {
       navigate('/summary', { replace: true })
     }
   }, [pathname, navigate])
@@ -59,8 +65,9 @@ export default function PersistentTabs() {
       '/worth': () => import('../pages/NetWorthPage'),
       '/transactions': () => import('../pages/TransactionsPage'),
       '/settings': () => import('../pages/SettingsRoutes'),
+      '/health': () => import('../pages/health/HealthRoutes'),
     }
-    const order = ['/goals', '/transactions', '/worth', '/settings'].filter(
+    const order = ['/goals', '/transactions', '/worth', '/health', '/settings'].filter(
       (path) => path !== activePath,
     )
 
