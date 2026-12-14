@@ -91,10 +91,12 @@ ink / accent / `.card`), not the canvas palette, so dark mode keeps working.
 ### Not done (manual follow-up)
 
 - ~~Not deployed~~ — **deployed**, see Deployed below
-- After deploy, run **`supabase/add_health_sync_details.sql`** in the
-  Supabase SQL editor (until then: no history import, no recent-syncs log,
-  no key-expiry date). `add_more_category_colors.sql` is still optional
-- Not seen with real Garmin data (behind sign-in): TC-609, TC-610, TC-621
+- ~~Run `add_health_sync_details.sql`~~ — **done** by the user 2026-12-14.
+  `add_more_category_colors.sql` is still optional
+- ~~Not seen with real Garmin data~~ — **done** 2026-12-14: after the
+  migration and a sync, the user reports the Sync screen "All caught up"
+  (every dataset Synced) and Today + a recent activity matching Garmin
+  Connect (TC-609, TC-610, TC-621 pass)
 - **Phase 2 not started:** fitness Goals, New goal, Log weight, add a workout
   by hand. **FIT files not started:** route map, splits, pace/HR chart, HR
   zones, best efforts

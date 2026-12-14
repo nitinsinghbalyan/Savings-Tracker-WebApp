@@ -1071,8 +1071,8 @@ both themes. TC-549 onward need sign-in.
 | TC-607 | Page states | Harness 375px light + dark: filled, empty, not configured, key invalid, tables missing | Correct message and setup steps; no overflow; Sync now 44px; no console errors | pass | 2026-12-13 |
 | TC-608 | Auto-sync | Same harness | Auto-sync runs for empty / not configured / key invalid (stale), not for fresh or tables-missing | pass | 2026-12-13 |
 | TC-611 | Endpoint check button | Harness 375px dark: tap Check Garmin endpoints, then Copy details | One line per endpoint (status · fields / items); clipboard holds date + field names; label turns to Copied; no overflow | pass | 2026-12-13 |
-| TC-609 | Real endpoints | After deploy + key: Garmin (beta) → Check Garmin endpoints → Copy details | Every check 200; field names match `mapDaily` / `mapActivity` | not-run | |
-| TC-610 | Real numbers | Sync now; compare yesterday and the last workout with the Garmin Connect app | Steps, sleep, resting HR, last workout match | not-run | |
+| TC-609 | Real endpoints | After deploy + key: Garmin (beta) → Check Garmin endpoints → Copy details | Every check 200; field names match `mapDaily` / `mapActivity` | pass | 2026-12-14 (user report from the phone) |
+| TC-610 | Real numbers | Sync now; compare yesterday and the last workout with the Garmin Connect app | Steps, sleep, resting HR, last workout match | pass | 2026-12-14 (user report from the phone) |
 | TC-613 | Partial sync | Fake Garmin: HRV → 429 on the second run | `ok` + `partial`; `datasets.hrv = rate_limited`; other data saved; HRV from run 1 kept | pass | 2026-12-14 |
 | TC-614 | All rate-limited | Fake Garmin: every endpoint 429 | `garmin_rate_limited` with datasets; failure logged | pass | 2026-12-14 |
 | TC-615 | History import | Fake Garmin with 230 activities | Offset 100 → 200 → complete on the short page; no duplicate workouts | pass | 2026-12-14 |
@@ -1081,6 +1081,6 @@ both themes. TC-549 onward need sign-in.
 | TC-618 | Health screens | Harness 375px light + dark: Today, Daily stats (partial), Activities, Activity (run / strength / missing), Progress, empty account | Layout per design; dashed "Not synced yet" tiles; no overflow; no console errors | pass | 2026-12-14 |
 | TC-619 | Sync screen states | Harness: ok, partial, failed, expiring, no-details migration, setup, empty | Correct hero, actions and rows; no overflow | pass | 2026-12-14 |
 | TC-620 | Bottom bar + Add sheet | Harness: + → Income; open Health then Money | Form opens with Income / Transfer preselected; Health and Money `aria-current` correct; Money returns to the last money tab | pass | 2026-12-14 |
-| TC-621 | Real Health data | After deploy + migration: Today, a day, an activity vs the Garmin Connect app; Sync screen after a sync | Numbers match; per-dataset rows and Recent syncs filled | not-run | |
+| TC-621 | Real Health data | After deploy + migration: Today, a day, an activity vs the Garmin Connect app; Sync screen after a sync | Numbers match; per-dataset rows and Recent syncs filled | pass | 2026-12-14 (user report from the phone) |
 | TC-622 | Production after Health deploy | `GET /api/garmin/sync` (no token); `/`, `/health`, `/health/sync`, `/health/activities`, `/settings/health`, `/goals`; the Health chunks | 401 `not_signed_in`; each path 200 HTML; chunks `application/javascript` | pass | 2026-12-14 |
 | TC-612 | API route + deep links after rewrite change | Production: `GET /api/garmin/sync` (no token); `GET /settings/health`, `/settings/recurring`, `/goals` | 401 `not_signed_in` JSON; each path 200 HTML (TC-52 still holds) | pass | 2026-12-13 |
