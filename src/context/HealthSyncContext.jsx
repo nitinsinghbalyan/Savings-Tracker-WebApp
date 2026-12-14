@@ -6,12 +6,14 @@ import {
   readAutoSyncPrefs,
   shouldAutoSync,
   subscribeGarminSync,
+  subscribeHealthData,
   syncGarmin,
 } from '../lib/health'
 
 // Shared by every Health screen: the Garmin sync row, whether a sync is
 // running (from anywhere in the app), and `version`, which goes up after each
-// sync so screens refetch their data.
+// sync, and after a goal, weight or hand-added workout is saved, so screens
+// refetch their data.
 export function HealthSyncProvider({ active = true, children }) {
   const [state, setState] = useState(null) // null while loading
   const [loadError, setLoadError] = useState(null)
@@ -55,6 +57,8 @@ export function HealthSyncProvider({ active = true, children }) {
       }),
     [reload],
   )
+
+  useEffect(() => subscribeHealthData(() => setVersion((v) => v + 1)), [])
 
   // Opening Health syncs when the last sync is older than the chosen interval.
   useEffect(() => {

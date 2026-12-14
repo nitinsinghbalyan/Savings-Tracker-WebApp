@@ -7,6 +7,7 @@ const DayPage = lazy(() => import('./DayPage'))
 const ActivitiesPage = lazy(() => import('./ActivitiesPage'))
 const ActivityPage = lazy(() => import('./ActivityPage'))
 const ProgressPage = lazy(() => import('./ProgressPage'))
+const GoalsPage = lazy(() => import('./GoalsPage'))
 const SyncPage = lazy(() => import('./SyncPage'))
 
 function HealthFallback() {
@@ -24,8 +25,8 @@ const lazyRoute = (Page) => (
   </Suspense>
 )
 
-// Health section (session 98): Today · Activities · Progress, plus Daily
-// stats, Activity detail and Garmin sync. One sync provider for all of them.
+// Health section (sessions 98–99): Today · Activities · Progress · Goals,
+// plus Daily stats, Activity detail and Garmin sync. One sync provider.
 export default function HealthRoutes({ isTabActive = true }) {
   return (
     <HealthSyncProvider active={isTabActive}>
@@ -35,6 +36,7 @@ export default function HealthRoutes({ isTabActive = true }) {
         <Route path="/health/activities" element={lazyRoute(ActivitiesPage)} />
         <Route path="/health/activity/:id" element={lazyRoute(ActivityPage)} />
         <Route path="/health/progress" element={lazyRoute(ProgressPage)} />
+        <Route path="/health/goals" element={lazyRoute(GoalsPage)} />
         <Route path="/health/sync" element={lazyRoute(SyncPage)} />
         <Route path="/health/*" element={<Navigate to="/health" replace />} />
       </Routes>

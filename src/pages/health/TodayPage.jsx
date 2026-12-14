@@ -9,6 +9,9 @@ import Bars from '../../components/health/Bars'
 import SectionLabel from '../../components/health/SectionLabel'
 import { useHealthSync } from '../../hooks/useHealthSync'
 import { useHealthQuery } from '../../hooks/useHealthQuery'
+import GoalCard from '../../components/health/GoalCard'
+import { loadGoalItems } from '../../lib/healthGoalsData'
+import { stepsTarget, todayGoals } from '../../lib/healthGoals'
 import { getHealthDays, getLatestWorkout, getWorkouts } from '../../lib/health'
 import {
   average,
@@ -26,19 +29,21 @@ import {
   weekDayDistances,
 } from '../../lib/healthStats'
 
-// Fixed until fitness goals arrive in phase 2.
+// Used when there is no steps goal (phase 2 goals override it).
 const STEP_GOAL = 10000
 const INTENSITY_GOAL = 150
 
 async function loadToday() {
   const now = new Date()
   const today = isoDay(now)
-  const [days, week, latest] = await Promise.all([
+  const [days, week, latest, goalData] = await Promise.all([
     getHealthDays({ from: isoDay(addDays(now, -13)), to: today }),
     getWorkouts({ from: startOfWeek(now, { weekStartsOn: 1 }).toISOString() }),
     getLatestWorkout(),
+    // Goals are a side card: if they fail to load, Today still shows.
+    loadGoalItems(now).catch(() => ({ goals: null, items: [] })),
   ])
-  return { days, week, latest, today }
+  return { days, week, latest, today, goals: goalData.goals, goalItems: goalData.items }
 }
 
 function Tile({ tone, label, value, unit, sub }) {
@@ -80,7 +85,7 @@ function TodaySkeleton() {
   )
 }
 
-function TodayBody({ days, week, latest, today }) {
+function TodayBody({ days, week, latest, today, goals, goalItems }) {
   const day = days.find((d) => d.date === today) ?? null
   const extra = extraFromRaw(day)
   const nothingYet = days.length === 0 && !latest
@@ -107,7 +112,8 @@ function TodayBody({ days, week, latest, today }) {
     .filter((d) => d.date >= weekStartDate && d.date <= today)
     .reduce((sum, d) => sum + (extraFromRaw(d).intensityMinutes ?? 0), 0)
   const intensityGoal = extra.intensityGoal ?? INTENSITY_GOAL
-  const stepsPct = day?.steps != null ? Math.round((day.steps / STEP_GOAL) * 100) : null
+  const stepGoal = stepsTarget(goals, STEP_GOAL)
+  const stepsPct = day?.steps != null ? Math.round((day.steps / stepGoal) * 100) : null
 
   const weekTotals = totals(week)
   const perDay = weekDayDistances(week, new Date(`${today}T12:00:00`))
@@ -160,7 +166,7 @@ function TodayBody({ days, week, latest, today }) {
       <section className="card flex flex-col gap-2.5" aria-label="Steps">
         <div className="flex items-baseline justify-between">
           <SectionLabel>Steps</SectionLabel>
-          <span className="text-xs text-ink-soft">Goal {formatInt(STEP_GOAL)}</span>
+          <span className="text-xs text-ink-soft">Goal {formatInt(stepGoal)}</span>
         </div>
         <div className="flex items-baseline gap-2">
           <span className="n text-[28px] font-semibold text-ink">{formatInt(day?.steps)}</span>
@@ -206,6 +212,8 @@ function TodayBody({ days, week, latest, today }) {
         />
       </section>
 
+      {goals !== null && <GoalsCard items={goalItems} />}
+
       {latest && (
         <Link to={`/health/activity/${latest.id}`} className="card flex items-center gap-3.5 text-ink">
           <SportIcon type={latest.type} size="lg" />
@@ -220,5 +228,34 @@ function TodayBody({ days, week, latest, today }) {
         </Link>
       )}
     </>
+  )
+}
+
+function GoalsCard({ items }) {
+  const shown = todayGoals(items, 2)
+  if (shown.length === 0) {
+    return (
+      <Link to="/health/goals" className="card flex items-center justify-between gap-3 text-ink">
+        <div>
+          <SectionLabel>Goals</SectionLabel>
+          <p className="mt-1 text-[15px] font-medium">Set a fitness goal</p>
+          <p className="text-[13px] text-ink-soft">Distance, steps, sleep or weight — it fills in by itself.</p>
+        </div>
+        <ChevronRight className="h-5 w-5 shrink-0 text-ink-soft" aria-hidden="true" />
+      </Link>
+    )
+  }
+  return (
+    <section className="card flex flex-col gap-3.5" aria-label="Goals">
+      <div className="flex items-baseline justify-between">
+        <SectionLabel>Goals</SectionLabel>
+        <Link to="/health/goals" className="inline-flex min-h-11 items-center text-[13px] text-accent -my-3">
+          All goals ›
+        </Link>
+      </div>
+      {shown.map((item) => (
+        <GoalCard key={item.goal.id} item={item} compact />
+      ))}
+    </section>
   )
 }

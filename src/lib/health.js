@@ -266,7 +266,9 @@ export async function getHealthDays({ from, to }) {
 }
 
 // Light columns plus the climb out of `raw` (a JSON path, not the whole blob).
-const WORKOUT_COLUMNS = 'id, external_id, started_at, type, name, duration_s, distance_m, kcal, avg_hr, climb:raw->elevationGain'
+const WORKOUT_COLUMNS = 'id, source, external_id, started_at, type, name, duration_s, distance_m, kcal, avg_hr, climb:raw->elevationGain'
+// Garmin workouts plus the ones added by hand (phase 2).
+const WORKOUT_SOURCES = ['garmin', 'manual']
 const PAGE = 1000
 
 /**
@@ -281,7 +283,7 @@ export async function getWorkouts({ from, to } = {}) {
       .from('health_workouts')
       .select(WORKOUT_COLUMNS)
       .eq('user_id', userId)
-      .eq('source', 'garmin')
+      .in('source', WORKOUT_SOURCES)
     if (from) query = query.gte('started_at', from)
     if (to) query = query.lt('started_at', to)
     const { data, error } = await query
@@ -301,7 +303,7 @@ export async function getLatestWorkout() {
     .from('health_workouts')
     .select(WORKOUT_COLUMNS)
     .eq('user_id', userId)
-    .eq('source', 'garmin')
+    .in('source', WORKOUT_SOURCES)
     .order('started_at', { ascending: false })
     .limit(1)
     .maybeSingle()
@@ -315,7 +317,7 @@ export async function getWorkout(id) {
   const userId = await requireUserId()
   const { data, error } = await supabase
     .from('health_workouts')
-    .select('id, external_id, started_at, type, name, duration_s, distance_m, kcal, avg_hr, raw, updated_at')
+    .select('id, source, external_id, started_at, type, name, duration_s, distance_m, kcal, avg_hr, raw, updated_at')
     .eq('user_id', userId)
     .eq('id', id)
     .maybeSingle()
@@ -326,7 +328,7 @@ export async function getWorkout(id) {
   return data ?? null
 }
 
-/** How many workouts are stored and the oldest one's start (history import). */
+/** How many Garmin workouts are stored and the oldest one's start (history import). */
 export async function getWorkoutStats() {
   const userId = await requireUserId()
   const [{ count, error: countError }, { data: oldest, error: oldestError }] = await Promise.all([
@@ -349,4 +351,197 @@ export async function getWorkoutStats() {
   if (error && isMissingRelationError(error)) return { count: 0, oldest: null }
   assertNoError(error, 'Failed to load workout totals')
   return { count: count ?? 0, oldest: oldest?.started_at ?? null }
+}
+
+// ---------------------------------------------------------------- phase 2
+// Workouts added by hand, logged weight and fitness goals (session 99).
+// Writes tell open Health screens to refetch through `subscribeHealthData`
+// (the + sheet saves from outside the Health tab's provider).
+
+const dataListeners = new Set()
+
+export function subscribeHealthData(fn) {
+  dataListeners.add(fn)
+  return () => dataListeners.delete(fn)
+}
+
+function notifyHealthData() {
+  for (const fn of dataListeners) fn()
+}
+
+export const GOALS_MIGRATION = 'supabase/add_health_goals_weight.sql'
+const SETUP_MESSAGE = `Goals and weight need a one-time setup: run ${GOALS_MIGRATION} in the Supabase SQL editor.`
+
+/** Thrown when health_goals / health_weights do not exist yet. */
+export class HealthSetupError extends Error {
+  constructor() {
+    super(SETUP_MESSAGE)
+    this.name = 'HealthSetupError'
+    this.setup = true
+  }
+}
+
+function assertWrite(error, message) {
+  if (error && isMissingRelationError(error)) throw new HealthSetupError()
+  assertNoError(error, message)
+}
+
+function manualRow(input) {
+  const minutes = Number(input.durationMin)
+  return {
+    started_at: input.startedAt,
+    type: input.type,
+    name: String(input.name ?? '').trim() || null,
+    duration_s: Math.round(minutes * 60),
+    distance_m: input.distanceKm === '' || input.distanceKm == null ? null : Math.round(Number(input.distanceKm) * 1000),
+    kcal: input.kcal === '' || input.kcal == null ? null : Math.round(Number(input.kcal)),
+    avg_hr: input.avgHr === '' || input.avgHr == null ? null : Math.round(Number(input.avgHr)),
+    updated_at: new Date().toISOString(),
+  }
+}
+
+/** Add a workout by hand. Returns the new row's id. */
+export async function addManualWorkout(input) {
+  const userId = await requireUserId()
+  const { data, error } = await supabase
+    .from('health_workouts')
+    .insert({ ...manualRow(input), user_id: userId, source: 'manual', external_id: crypto.randomUUID() })
+    .select('id')
+    .single()
+  assertNoError(error, 'Failed to save the workout')
+  notifyHealthData()
+  return data.id
+}
+
+/** Edit a workout added by hand. Garmin workouts can never be changed here. */
+export async function updateManualWorkout(id, input) {
+  const userId = await requireUserId()
+  const { error } = await supabase
+    .from('health_workouts')
+    .update(manualRow(input))
+    .eq('user_id', userId)
+    .eq('id', id)
+    .eq('source', 'manual')
+  assertNoError(error, 'Failed to save the workout')
+  notifyHealthData()
+}
+
+export async function deleteManualWorkout(id) {
+  const userId = await requireUserId()
+  const { error } = await supabase
+    .from('health_workouts')
+    .delete()
+    .eq('user_id', userId)
+    .eq('id', id)
+    .eq('source', 'manual')
+  assertNoError(error, 'Failed to delete the workout')
+  notifyHealthData()
+}
+
+const WEIGHT_COLUMNS = 'id, date, kg, note'
+
+/**
+ * Logged weights from `from` to `to` (ISO dates, either optional), oldest
+ * first. `null` when the table does not exist yet.
+ */
+export async function getWeights({ from, to } = {}) {
+  const userId = await requireUserId()
+  let query = supabase.from('health_weights').select(WEIGHT_COLUMNS).eq('user_id', userId)
+  if (from) query = query.gte('date', from)
+  if (to) query = query.lte('date', to)
+  const { data, error } = await query.order('date', { ascending: true }).limit(2000)
+  if (error && isMissingRelationError(error)) return null
+  assertNoError(error, 'Failed to load weights')
+  return (data ?? []).map((w) => ({ ...w, kg: Number(w.kg) }))
+}
+
+/** The latest weight on or before `date` (default: any). `null` when none or no table. */
+export async function getLatestWeight(date) {
+  const userId = await requireUserId()
+  let query = supabase.from('health_weights').select(WEIGHT_COLUMNS).eq('user_id', userId)
+  if (date) query = query.lte('date', date)
+  const { data, error } = await query.order('date', { ascending: false }).limit(1).maybeSingle()
+  if (error && isMissingRelationError(error)) return null
+  assertNoError(error, 'Failed to load your weight')
+  return data ? { ...data, kg: Number(data.kg) } : null
+}
+
+/** Log a weight. One reading per day: a second one that day replaces it. */
+export async function saveWeight({ date, kg, note }) {
+  const userId = await requireUserId()
+  const { error } = await supabase.from('health_weights').upsert(
+    {
+      user_id: userId,
+      date,
+      kg: Math.round(Number(kg) * 100) / 100,
+      note: String(note ?? '').trim() || null,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: 'user_id,date' },
+  )
+  assertWrite(error, 'Failed to save your weight')
+  notifyHealthData()
+}
+
+export async function deleteWeight(id) {
+  const userId = await requireUserId()
+  const { error } = await supabase.from('health_weights').delete().eq('user_id', userId).eq('id', id)
+  assertWrite(error, 'Failed to delete the weight')
+  notifyHealthData()
+}
+
+const GOAL_COLUMNS = 'id, metric, sport, target, period, start_date, end_date, start_value, priority, archived_at, created_at'
+
+/** Active fitness goals, oldest first. `null` when the table does not exist yet. */
+export async function getHealthGoals() {
+  const userId = await requireUserId()
+  const { data, error } = await supabase
+    .from('health_goals')
+    .select(GOAL_COLUMNS)
+    .eq('user_id', userId)
+    .is('archived_at', null)
+    .order('created_at', { ascending: true })
+    .limit(200)
+  if (error && isMissingRelationError(error)) return null
+  assertNoError(error, 'Failed to load your fitness goals')
+  return (data ?? []).map((g) => ({
+    ...g,
+    target: Number(g.target),
+    start_value: g.start_value == null ? null : Number(g.start_value),
+  }))
+}
+
+/** Create (no `id`) or update a fitness goal. Returns its id. */
+export async function saveHealthGoal(goal) {
+  const userId = await requireUserId()
+  const row = {
+    metric: goal.metric,
+    sport: goal.sport ?? null,
+    target: Number(goal.target),
+    period: goal.period,
+    start_date: goal.start_date,
+    end_date: goal.period === 'date' ? goal.end_date : null,
+    start_value: goal.start_value == null || goal.start_value === '' ? null : Number(goal.start_value),
+    priority: goal.priority ?? 'medium',
+    updated_at: new Date().toISOString(),
+  }
+  const query = goal.id
+    ? supabase.from('health_goals').update(row).eq('user_id', userId).eq('id', goal.id).select('id').single()
+    : supabase.from('health_goals').insert({ ...row, user_id: userId }).select('id').single()
+  const { data, error } = await query
+  assertWrite(error, 'Failed to save the goal')
+  notifyHealthData()
+  return data.id
+}
+
+/** Remove a goal from the list (kept in the table, archived). */
+export async function archiveHealthGoal(id) {
+  const userId = await requireUserId()
+  const { error } = await supabase
+    .from('health_goals')
+    .update({ archived_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+    .eq('user_id', userId)
+    .eq('id', id)
+  assertWrite(error, 'Failed to remove the goal')
+  notifyHealthData()
 }

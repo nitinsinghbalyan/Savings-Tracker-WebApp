@@ -1,6 +1,6 @@
 # Architecture
 
-**Last updated:** 2026-12-14 (v0.48)
+**Last updated:** 2026-12-14 (v0.49)
 
 ## Tech stack
 
@@ -921,6 +921,7 @@ The app had no server code until session 97. Now:
 
 | File | Status |
 |------|--------|
+| `add_health_goals_weight.sql` | **Not applied yet** (session 99). Creates `health_goals` (metric / sport / target / period checks, `end_date` required for period `date`, `archived_at`) and `health_weights` (unique user/date, kg 20–400), ENABLE + FORCE RLS, the four `users_*_own_<table>` policies, `REVOKE ALL … FROM anon`; idempotent, ends with `NOTIFY pgrst`. Without it the Goals tab shows a setup card, Log weight is disabled with a note, and Today / Daily stats skip goals and weight; manual workouts work without it |
 | `add_health_sync_details.sql` | **Applied on production 2026-12-14 (by the user, SQL editor)** (session 98). Adds `datasets jsonb`, `log jsonb`, `history_offset int`, `history_complete bool`, `key_expires_on date` to `health_sync_state`; idempotent, ends with `NOTIFY pgrst`. Without it the function falls back to the base columns (42703 / PGRST204) and the Sync screen shows a "run the migration" note instead of history and log |
 | `add_health_tables.sql` | **Applied on production 2026-12-13 (by the user, SQL editor).** Creates `health_daily` (unique user/source/date), `health_workouts` (unique user/source/external_id) and `health_sync_state` (PK user/source), each with `raw jsonb`, ENABLE + FORCE RLS, the four `users_*_own_<table>` policies and `REVOKE ALL … FROM anon`. Idempotent. Without it the Health page shows a setup message and the function returns `409 migration_missing`; finance tabs are unaffected |
 

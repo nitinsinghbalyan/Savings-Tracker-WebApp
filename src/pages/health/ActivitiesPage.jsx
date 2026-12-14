@@ -237,7 +237,14 @@ function WorkoutRow({ workout: w }) {
     <Link to={`/health/activity/${w.id}`} className="flex items-center gap-3 py-3 text-ink">
       <SportIcon type={w.type} />
       <div className="min-w-0 flex-1">
-        <p className={`text-xs font-semibold uppercase ${SPORTS[sport].ink}`}>{typeLabel(w.type)}</p>
+        <p className={`flex items-center gap-1.5 text-xs font-semibold uppercase ${SPORTS[sport].ink}`}>
+          {typeLabel(w.type)}
+          {w.source === 'manual' && (
+            <span className="rounded-full bg-paper-sunk px-1.5 py-px text-[10px] font-medium normal-case tracking-normal text-ink-soft ring-1 ring-ink-hairline">
+              By hand
+            </span>
+          )}
+        </p>
         <p className="my-px truncate text-base font-semibold">{w.name || typeLabel(w.type)}</p>
         <p className="n truncate text-xs">{metricLine(w)}</p>
         {detail && <p className="mt-0.5 truncate text-xs text-ink-soft">{detail}</p>}

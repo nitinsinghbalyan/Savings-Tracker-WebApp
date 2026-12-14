@@ -1,4 +1,4 @@
-import { useCallback } from 'react'
+import { useCallback, useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router-dom'
 import { addDays, format, parseISO, startOfWeek } from 'date-fns'
 import { ChevronLeft, ChevronRight, CircleAlert } from 'lucide-react'
@@ -7,9 +7,11 @@ import SyncStatusChip from '../../components/health/SyncStatusChip'
 import StatTile from '../../components/health/StatTile'
 import SectionLabel from '../../components/health/SectionLabel'
 import Bars from '../../components/health/Bars'
+import LogWeightSheet from '../../components/health/LogWeightSheet'
 import { useHealthSync } from '../../hooks/useHealthSync'
 import { useHealthQuery } from '../../hooks/useHealthQuery'
-import { failedDatasets, getHealthDays } from '../../lib/health'
+import { failedDatasets, getHealthDays, getHealthGoals, getLatestWeight } from '../../lib/health'
+import { stepsTarget } from '../../lib/healthGoals'
 import {
   average,
   daySeries,
@@ -51,11 +53,17 @@ export default function DayPage() {
 function DayView({ date, today }) {
   const { version, state } = useHealthSync()
   // 14 days back: a 7-day sparkline for each stat plus "Last: …" lookups.
-  const load = useCallback(
-    () => getHealthDays({ from: isoDay(addDays(parseISO(date), -13)), to: date }),
-    [date],
-  )
-  const { data: days, loading, error } = useHealthQuery(load, version)
+  // The weight and a steps goal are extras: if they fail, the day still shows.
+  const load = useCallback(async () => {
+    const [days, weight, goals] = await Promise.all([
+      getHealthDays({ from: isoDay(addDays(parseISO(date), -13)), to: date }),
+      getLatestWeight(date).catch(() => null),
+      getHealthGoals().catch(() => null),
+    ])
+    return { days, weight, stepGoal: stepsTarget(goals, STEP_GOAL) }
+  }, [date])
+  const { data, loading, error } = useHealthQuery(load, version)
+  const [weightOpen, setWeightOpen] = useState(false)
   const failed = failedDatasets(state)
 
   const prev = isoDay(addDays(parseISO(date), -1))
@@ -112,14 +120,15 @@ function DayView({ date, today }) {
             </div>
           </div>
         ) : (
-          days && <DayBody days={days} date={date} />
+          data && <DayBody {...data} date={date} onLogWeight={() => setWeightOpen(true)} />
         )}
       </main>
+      <LogWeightSheet open={weightOpen} onClose={() => setWeightOpen(false)} initialDate={date} />
     </>
   )
 }
 
-function DayBody({ days, date }) {
+function DayBody({ days, weight, stepGoal, date, onLogWeight }) {
   const day = days.find((d) => d.date === date) ?? null
   const extra = extraFromRaw(day)
   const weekStart = isoDay(startOfWeek(parseISO(date), { weekStartsOn: 1 }))
@@ -212,7 +221,7 @@ function DayBody({ days, date }) {
       </section>
 
       <div className="grid grid-cols-2 gap-3">
-        {tile('steps', { label: 'Steps', sub: `Goal ${formatInt(STEP_GOAL)}` })}
+        {tile('steps', { label: 'Steps', sub: `Goal ${formatInt(stepGoal)}` })}
         {tile('resting_hr', {
           label: 'Resting HR',
           unit: 'bpm',
@@ -258,6 +267,17 @@ function DayBody({ days, date }) {
             const d = days.find((x) => x.date === isoDay(addDays(parseISO(date), i - 6)))
             return d ? extraFromRaw(d).intensityMinutes : null
           })}
+        />
+        <StatTile
+          label="Weight"
+          value={weight ? weight.kg.toFixed(1) : '—'}
+          unit="kg"
+          sub={weight ? `Logged ${weight.date === date ? (date === isoDay(new Date()) ? 'today' : 'this day') : shortDayLabel(weight.date)}` : 'No weight logged'}
+          footer={
+            <button type="button" onClick={onLogWeight} className="-mb-2 mt-auto inline-flex min-h-11 items-center text-[13px] font-semibold text-accent">
+              + Log weight
+            </button>
+          }
         />
       </div>
 

@@ -1,9 +1,15 @@
 # Decision Log
 
-**Last updated:** 2026-12-14 (v0.48)
+**Last updated:** 2026-12-14 (v0.49)
 
 | Date | Decision | Rationale | Alternatives considered |
 |------|----------|-----------|-------------------------|
+| 2026-12-14 | A sleep goal is an **average hours per night** over its window | The New goal screen measures sleep in h/night; an average is stable and needs no per-night threshold | Count nights over a threshold |
+| 2026-12-14 | On-track rule: sums compare with the share of the window gone; averages with the target; weight is behind when moving the wrong way or needing more than 1 kg/week | Simple, honest, explainable in one status line built from real numbers | Linear forecasts (noisy early in a window) |
+| 2026-12-14 | One weight reading per day; logging again that day replaces it | Matches how a scale is used; keeps goal maths simple | Many readings per day with an average |
+| 2026-12-14 | Hand-added workouts live in `health_workouts` with `source = 'manual'` | No migration; every Health screen and goal already reads that table; Garmin rows can never be edited | A separate table (every reader would need a union) |
+| 2026-12-14 | Weight goals take Year or Date only | Reaching a weight is a one-off with a deadline, not a weekly repeat | Allow all periods (meaningless "reach 74 kg each week") |
+| 2026-12-14 | Health saves fire a module-level data event the sync provider listens to | The + sheet is outside the provider; open screens must refetch after a save | Lift the provider above the bottom bar (wider re-renders) |
 | 2026-12-14 | Health screens use the app's tokens, not the design canvas palette | Keeps dark mode and the rest of the app consistent; the canvas's pastel tiles map to the existing tint pairs | Copy the canvas hexes (no dark mode, a second palette to maintain) |
 | 2026-12-14 | Bottom bar becomes Money · + · Health · More; Money remembers the last money tab | User's choice ("as designed"). The four money tabs stay reachable from the top segmented tabs | Keep four money tabs and add Health as a fifth (crowded at 375px) |
 | 2026-12-14 | Garmin sync is **per dataset**: one 429 makes a partial sync, not a failed one, and only answered datasets' columns are written | Session 97's phone report: one rate-limited endpoint blanked the whole sync. Writing only answered columns keeps yesterday's HRV when HRV is limited today | All-or-nothing sync (loses good data); write every column (blanks saved values with null) |

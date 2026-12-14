@@ -1,6 +1,6 @@
 # Test Cases
 
-**Last updated:** 2026-12-14 (v0.48)
+**Last updated:** 2026-12-14 (v0.49)
 
 ## Setup
 
@@ -1084,3 +1084,16 @@ both themes. TC-549 onward need sign-in.
 | TC-621 | Real Health data | After deploy + migration: Today, a day, an activity vs the Garmin Connect app; Sync screen after a sync | Numbers match; per-dataset rows and Recent syncs filled | pass | 2026-12-14 (user report from the phone) |
 | TC-622 | Production after Health deploy | `GET /api/garmin/sync` (no token); `/`, `/health`, `/health/sync`, `/health/activities`, `/settings/health`, `/goals`; the Health chunks | 401 `not_signed_in`; each path 200 HTML; chunks `application/javascript` | pass | 2026-12-14 |
 | TC-612 | API route + deep links after rewrite change | Production: `GET /api/garmin/sync` (no token); `GET /settings/health`, `/settings/recurring`, `/goals` | 401 `not_signed_in` JSON; each path 200 HTML (TC-52 still holds) | pass | 2026-12-13 |
+
+## v0.49 — Health phase 2: goals, weight, manual workouts (session 99)
+
+| ID | Test | Steps | Expected | Result | Date |
+|----|------|-------|----------|--------|------|
+| TC-623 | healthGoals | Node unit tests | Windows (week / month / year / date), titles, preview, sport filter, behind / on track / done / not started / missed, per-week lines, steps and sleep averages, weight losing / gaining / wrong way / none, sort, group, Today pick, steps target | pass | 2026-12-14 |
+| TC-624 | Goals tab | Harness 375px light + dark: mixed goals, no goals, no migration | Summary + segment bar; cards with status edge and real-number lines; Not started list; Finished collapsed; setup card without the migration; no overflow, no console errors | pass | 2026-12-14 |
+| TC-625 | New goal sheet | Every metric × period; Weight; Sleep + Date; create Run 80 km a month | Preview sentence per combination; weight offers Year / Date only and prefills the latest weight; the new goal appears on the tab | pass | 2026-12-14 |
+| TC-626 | Log weight | + → Log weight; Daily stats → + Log weight; no migration | Saved; a second save that day replaces it; setup note and disabled save without the migration | pass | 2026-12-14 |
+| TC-627 | Manual workout | + → Add a workout by hand (run 5 km); Edit; Delete | Opens the new activity; Source "Added by hand"; Distance, Time, Avg pace, Avg HR, Calories only; edit sheet opens; delete returns to Activities; "By hand" badge in the list | pass | 2026-12-14 |
+| TC-628 | Remove goal | Tap a goal → Remove goal → confirm | Archived; summary count drops | pass | 2026-12-14 |
+| TC-629 | Today + Daily stats | Harness with goals | Goals card (2, behind first) or "Set a fitness goal"; Weight tile "Logged <day>"; steps goal from a steps goal | pass | 2026-12-14 |
+| TC-630 | Real phase-2 data | After deploy + migration, on the phone: create a goal, log a weight, add a workout by hand | Saved; goal progress matches the Garmin numbers | not run | — |

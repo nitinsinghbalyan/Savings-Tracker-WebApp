@@ -43,4 +43,5 @@ export const HEALTH_TABS = [
   { to: '/health', label: 'Today', activeLabel: 'Today', end: true },
   { to: '/health/activities', label: 'Activities', activeLabel: 'Activities' },
   { to: '/health/progress', label: 'Progress', activeLabel: 'Progress' },
+  { to: '/health/goals', label: 'Goals', activeLabel: 'Goals' },
 ]

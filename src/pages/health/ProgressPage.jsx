@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { format } from 'date-fns'
+import { useSearchParams } from 'react-router-dom'
 import PageHeader from '../../components/PageHeader'
 import { HEALTH_TABS } from '../../lib/navSections'
 import SyncStatusChip from '../../components/health/SyncStatusChip'
@@ -58,7 +59,12 @@ function Segmented({ options, value, onChange, label }) {
 
 export default function ProgressPage() {
   const { version } = useHealthSync()
-  const [sport, setSport] = useState('run')
+  // A goal's "View progress" link opens on its sport (?sport=ride).
+  const [params] = useSearchParams()
+  const [sport, setSport] = useState(() => {
+    const asked = params.get('sport') === 'any' ? 'all' : params.get('sport')
+    return SPORT_OPTIONS.some((o) => o.key === asked) ? asked : 'run'
+  })
   const [period, setPeriod] = useState('weeks')
   const { data, loading, error } = useHealthQuery(loadAll, version)
 

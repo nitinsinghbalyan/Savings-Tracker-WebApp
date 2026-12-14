@@ -1,6 +1,50 @@
 # Changelog
 
-**Last updated:** 2026-12-14 (v0.48)
+**Last updated:** 2026-12-14 (v0.49)
+
+## 2026-12-14 (session 99 — Health section, phase 2)
+
+The user asked to start Health phase 2 (design screens Goals, New goal and the
++ sheet's Health group). Choices: **weight is logged by hand** (no Garmin
+scale, so the sync is unchanged) and **pace goals wait for FIT files**.
+
+- **Migration `supabase/add_health_goals_weight.sql`** (not applied yet):
+  `health_goals` (metric distance / time / count / steps / sleep / weight,
+  optional sport, target, period week / month / year / date, start and end
+  date, start weight, priority, `archived_at`) and `health_weights` (one row
+  per user per day, kg 20–400). RLS as in `add_health_tables.sql`.
+- **Hand-added workouts need no migration:** they go into `health_workouts`
+  with `source = 'manual'` and a random `external_id`. Workout reads now take
+  Garmin and manual rows; edit and delete only touch `source = 'manual'`.
+  History import (`getWorkoutStats`) stays Garmin-only.
+- **`src/lib/healthGoals.js`** (pure, unit-tested): goal windows, titles, the
+  New goal preview sentence, progress and status (on track / behind / done /
+  missed / not started) with a status line built only from real numbers,
+  sorting, grouping, the Today pick and the steps target.
+  `src/lib/healthGoalsData.js` loads goals plus just enough data.
+- **Goals tab** (`/health/goals`, 4th Health tab): sort (remembered), "N of M on
+  track" with a segment bar, In progress cards (emerald / rose top edge, value
+  of target, %, bar, status line, "View progress" → Progress on that sport, or
+  "+ Log weight"), Not started list, New goal, collapsed Finished. Tap = edit
+  or remove (archive). Setup card when the migration is missing.
+- **New goal sheet**: what to track, sport (distance / time / count only),
+  target with unit, by when (weight: Year or Date only), live preview,
+  priority. A weight goal starts from the latest logged weight.
+- **+ sheet**: Health group with Log weight and Add a workout by hand; the
+  watch note stays as the footer line.
+- **Today**: Goals card (up to 2, behind first; "Set a fitness goal" when
+  none); the steps goal replaces the fixed 10,000. **Daily stats**: Weight
+  tile (latest on or before the day, + Log weight) and the steps goal.
+- **Activities / Activity**: "By hand" badge; detail shows Source "Added by
+  hand", Edit and Delete, and leaves out Climb, Max HR, training effect and
+  the FIT note for those workouts.
+- Saves fire a Health data event so open Health screens refetch (the + sheet
+  sits outside the sync provider).
+- Checks: goal unit tests pass; harness at 375px light + dark with an
+  in-memory Supabase (all screens, every metric × period preview, create goal,
+  log and replace weight, add / edit / delete a workout, remove a goal): no
+  overflow, no console errors. Build passes; lint unchanged at 22 errors + 1
+  warning (all pre-existing). Not deployed in this session.
 
 ## 2026-12-14 (session 98 — Health section, phase 1)
 
