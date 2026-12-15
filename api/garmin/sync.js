@@ -8,6 +8,11 @@
 // - The caller must send their Supabase access token. Every database write
 //   goes through a client carrying that token, so row-level security
 //   (user_id = auth.uid()) applies — there is no service-role key.
+// - The key belongs to one Garmin account, so only one app login may use it:
+//   GARMIN_OWNER_USER_ID (Vercel env, the owner's Supabase auth user id).
+//   Any other login gets 403 garmin_not_owner; unset, every login gets 503
+//   garmin_owner_not_set. Both happen before Garmin is called or anything is
+//   written (decisions.md 2026-12-15).
 
 import { createClient } from '@supabase/supabase-js'
 import {
@@ -135,6 +140,11 @@ function mergeDatasets(previous, statuses, syncedAt) {
   return out
 }
 
+/** Supabase user ids are UUIDs; compare them trimmed and lower-case. */
+function normaliseUserId(value) {
+  return typeof value === 'string' ? value.trim().toLowerCase() : ''
+}
+
 async function readJson(response) {
   const text = await response.text()
   if (!text) return null
@@ -231,6 +241,14 @@ export function createHandler({
     const { data: userData, error: userError } = await db.auth.getUser(jwt)
     const userId = userData?.user?.id
     if (userError || !userId) return send(401, { error: 'not_signed_in' })
+
+    // Owner lock: checked before the key, Garmin and any database write.
+    const ownerId = normaliseUserId(env.GARMIN_OWNER_USER_ID)
+    if (!ownerId) {
+      // The caller's own id only, so the owner can copy it into Vercel.
+      return send(503, { error: 'garmin_owner_not_set', userId })
+    }
+    if (normaliseUserId(userId) !== ownerId) return send(403, { error: 'garmin_not_owner' })
 
     const apiKey = env.GARMIN_PERSONAL_API_KEY
     if (!apiKey) return send(503, { error: 'garmin_not_configured' })

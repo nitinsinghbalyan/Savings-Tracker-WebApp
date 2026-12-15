@@ -1,9 +1,10 @@
 # Decision Log
 
-**Last updated:** 2026-12-14 (v0.49)
+**Last updated:** 2026-12-15 (v0.50)
 
 | Date | Decision | Rationale | Alternatives considered |
 |------|----------|-----------|-------------------------|
+| 2026-12-15 | Garmin sync is **locked to one login**: `GARMIN_OWNER_USER_ID` (Vercel env, the owner's Supabase user id). Other logins get 403 `garmin_not_owner`; with it unset every login gets 503 `garmin_owner_not_set` (fails closed). Checked before the key, Garmin and any write, for sync and `?probe=1` | The Personal API key belongs to one Garmin account but sat in one server setting, so any account that signed in and synced copied the owner's Garmin data into its own rows (Garmin sync plan, 14 Dec). An env var needs no migration and keeps the no-service-role model | Owner email (can change; user id is stable); a table of allowed users (migration, and RLS can't check it for the env key); fail open when unset (leaves the leak until someone remembers the setting) |
 | 2026-12-14 | A sleep goal is an **average hours per night** over its window | The New goal screen measures sleep in h/night; an average is stable and needs no per-night threshold | Count nights over a threshold |
 | 2026-12-14 | On-track rule: sums compare with the share of the window gone; averages with the target; weight is behind when moving the wrong way or needing more than 1 kg/week | Simple, honest, explainable in one status line built from real numbers | Linear forecasts (noisy early in a window) |
 | 2026-12-14 | One weight reading per day; logging again that day replaces it | Matches how a scale is used; keeps goal maths simple | Many readings per day with an average |

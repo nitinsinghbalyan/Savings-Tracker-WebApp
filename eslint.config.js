@@ -19,8 +19,8 @@ export default defineConfig([
     },
   },
   {
-    // Vercel Functions run on Node, not in the browser.
-    files: ['api/**/*.js'],
+    // Vercel Functions and the Node tests run on Node, not in the browser.
+    files: ['api/**/*.js', 'tests/**/*.mjs'],
     languageOptions: { globals: globals.node },
   },
 ])

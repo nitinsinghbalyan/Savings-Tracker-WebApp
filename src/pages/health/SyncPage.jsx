@@ -25,6 +25,8 @@ import { clockLabel } from '../../lib/healthStats'
 // recent syncs and the endpoint check.
 
 const SETUP_CODES = new Set(['garmin_not_configured', 'migration_missing'])
+// Retrying cannot help these: only a Vercel setting changes the answer.
+const NO_RETRY_CODES = new Set(['garmin_not_owner', 'garmin_owner_not_set'])
 
 const ROWS = [
   { key: 'activities', name: 'Activities', sub: 'Summary: distance, time, heart rate' },
@@ -41,6 +43,8 @@ const FAILED_TITLES = {
   garmin_key_invalid: 'Garmin rejected the key',
   garmin_rate_limited: 'Garmin asked us to slow down',
   garmin_not_configured: 'Garmin is not connected yet',
+  garmin_owner_not_set: 'Garmin needs one more setting',
+  garmin_not_owner: 'Garmin is not set up for this account',
   migration_missing: 'Health tables are not set up',
   network: 'Could not reach the server',
   not_signed_in: 'Your session has expired',
@@ -60,6 +64,27 @@ function SetupSteps({ code }) {
         <code className="text-xs">GARMIN_PERSONAL_API_KEY</code> for Production, then redeploy.
       </li>
       <li>Come back here and tap Sync now.</li>
+    </ol>
+  )
+}
+
+function OwnerSteps({ userId }) {
+  return (
+    <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-sm">
+      <li>
+        In Vercel → Project → Settings → Environment Variables, add{' '}
+        <code className="text-xs">GARMIN_OWNER_USER_ID</code> for Production
+        {userId ? (
+          <>
+            {' '}
+            with your login’s id: <code className="n break-all text-xs">{userId}</code>
+          </>
+        ) : (
+          ' with your Supabase user id (Supabase → Authentication → Users)'
+        )}
+        .
+      </li>
+      <li>Redeploy, then come back here and tap Sync now.</li>
     </ol>
   )
 }
@@ -179,6 +204,7 @@ function Hero({ state, syncing, syncError, lastResult, intervalMin, onSync, onRe
       body = `${syncErrorMessage(errorCode)}${last ? ` Nothing new since ${last}; everything synced before then is safe.` : ''}`
       primary = { label: 'Try again', onClick: onSync }
       if (errorCode === 'garmin_key_invalid') secondary = { label: 'How to replace the key', onClick: onReplace }
+      if (NO_RETRY_CODES.has(errorCode)) primary = null
       break
     case 'setup':
       title = 'Health tables are not set up'
@@ -200,6 +226,7 @@ function Hero({ state, syncing, syncError, lastResult, intervalMin, onSync, onRe
           <p className="mt-1 text-sm leading-snug">{body}</p>
           {status === 'failed' && syncError?.detail && <p className="n mt-1 break-words text-xs opacity-80">{syncError.detail}</p>}
           {(status === 'failed' || status === 'setup') && SETUP_CODES.has(errorCode) && <SetupSteps code={errorCode} />}
+          {status === 'failed' && errorCode === 'garmin_owner_not_set' && <OwnerSteps userId={syncError?.userId} />}
           {lastResult && !syncing && status !== 'failed' && (
             <p className="mt-1 text-xs opacity-80" role="status">
               Last run: {lastResult.days} day{lastResult.days === 1 ? '' : 's'} and {lastResult.workouts} workout

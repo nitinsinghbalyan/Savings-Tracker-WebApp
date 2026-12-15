@@ -1,6 +1,35 @@
 # Changelog
 
-**Last updated:** 2026-12-14 (v0.49)
+**Last updated:** 2026-12-15 (v0.50)
+
+## 2026-12-15 (session 100 — Garmin owner lock)
+
+Phase 1 of the Garmin sync plan (14 Dec): any account that signed in and
+tapped Sync now got a copy of the owner's Garmin data, because the Personal
+API key is one server setting, not tied to a login.
+
+- **`api/garmin/sync.js`**: new env `GARMIN_OWNER_USER_ID`. After the JWT
+  check and before the key check, Garmin or any write: unset or blank → 503
+  `garmin_owner_not_set` with the caller's own `userId` (to copy into
+  Vercel); any other login → 403 `garmin_not_owner`. Applies to sync and
+  `?probe=1`. Ids compared trimmed and lower-case.
+- **Sync screen**: titles and messages for both codes; no Try again (only a
+  Vercel setting changes the answer); `garmin_owner_not_set` shows the steps
+  with the caller's id.
+- **Tests**: `tests/garmin-owner-lock.test.mjs` (`npm test`, `node --test`,
+  no new dependencies), TC-631…TC-633. Five of the eight fail against the old
+  route, which confirms the leak. ESLint Node globals now cover `tests/`.
+- Not run here: `vite build` and lint (no `node_modules` in the session).
+
+### Not done (manual follow-up)
+
+- **Before deploying**, add `GARMIN_OWNER_USER_ID` for Production in Vercel
+  (Supabase → Authentication → Users, or deploy and read the id off the Sync
+  screen). Without it Garmin sync stops for everyone, on purpose.
+- Any other account that already synced still holds a copy in
+  `health_daily` / `health_workouts` / `health_sync_state`. Check with
+  `select user_id, count(*) from health_daily where source = 'garmin' group by user_id;`
+  and delete other users' rows by hand if wanted.
 
 ## 2026-12-14 (session 99 — Health section, phase 2)
 
