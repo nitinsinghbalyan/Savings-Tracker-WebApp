@@ -1,6 +1,6 @@
 # Test Cases
 
-**Last updated:** 2026-12-14 (v0.49)
+**Last updated:** 2026-12-15 (v0.50)
 
 ## Setup
 
@@ -1097,3 +1097,12 @@ both themes. TC-549 onward need sign-in.
 | TC-628 | Remove goal | Tap a goal → Remove goal → confirm | Archived; summary count drops | pass | 2026-12-14 |
 | TC-629 | Today + Daily stats | Harness with goals | Goals card (2, behind first) or "Set a fitness goal"; Weight tile "Logged <day>"; steps goal from a steps goal | pass | 2026-12-14 |
 | TC-630 | Real phase-2 data | After deploy + migration, on the phone: create a goal, log a weight, add a workout by hand | Saved; goal progress matches the Garmin numbers | not run | — |
+
+## v0.50 — Garmin owner lock (session 100)
+
+| ID | Test | Steps | Expected | Result | Date |
+|----|------|-------|----------|--------|------|
+| TC-631 | Other login refused | `npm test`: owner set, other user's JWT; POST sync, GET `?probe=1`, and with the key unset | 403 `garmin_not_owner` each time; Garmin never called; no table reads or writes | pass | 2026-12-15 |
+| TC-632 | Owner not set | `npm test`: no / blank `GARMIN_OWNER_USER_ID`, owner and other JWT | 503 `garmin_owner_not_set` with the caller's own id only; Garmin never called; no writes | pass | 2026-12-15 |
+| TC-633 | Owner still syncs | `npm test`: owner id in upper case with spaces; sync and probe | 200 `ok`; token and daily summary fetched; sync state written for the owner's id; probe 200 | pass | 2026-12-15 |
+| TC-634 | Real lock | After `GARMIN_OWNER_USER_ID` is set and the deploy: Sync now as the owner, then as another login | Owner syncs as before; the other login sees "Garmin is not set up for this account" and gets no rows | not run | — |

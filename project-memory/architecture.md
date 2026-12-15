@@ -1,6 +1,6 @@
 # Architecture
 
-**Last updated:** 2026-12-14 (v0.49)
+**Last updated:** 2026-12-15 (v0.50)
 
 ## Tech stack
 
@@ -916,6 +916,7 @@ The app had no server code until session 97. Now:
 ### Env vars on Vercel (append session 97)
 
 - `GARMIN_PERSONAL_API_KEY` — **server only**, no `VITE_` prefix (that would ship it to the browser). The user creates it in Garmin Connect (web → Personal API, 1-year expiry) and adds it in the Vercel dashboard themselves. **Added by the user 2026-12-13** (Production). When it expires the page shows "Garmin rejected the API key"
+- `GARMIN_OWNER_USER_ID` — **server only** (session 100). The Supabase auth user id of the one login allowed to use the Garmin key. Other logins get 403 `garmin_not_owner`; unset, every login gets 503 `garmin_owner_not_set` and the Sync screen shows the caller's id to copy. **Not added yet** (2026-12-15): must be set before the session-100 deploy
 
 ### SQL migrations (status — append session 97)
 

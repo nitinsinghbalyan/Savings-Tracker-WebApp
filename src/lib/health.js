@@ -13,6 +13,10 @@ export const SYNC_ERROR_MESSAGES = {
   not_signed_in: 'Your session has expired. Sign in again and retry.',
   garmin_not_configured:
     'Garmin is not connected yet. Create a Personal API key in Garmin Connect and add it to Vercel as GARMIN_PERSONAL_API_KEY.',
+  garmin_owner_not_set:
+    'Garmin needs one more setting: add GARMIN_OWNER_USER_ID in Vercel so only your login can sync.',
+  garmin_not_owner:
+    'Garmin sync is set up for a different account, so this login cannot sync Garmin data.',
   garmin_key_invalid:
     'Garmin rejected the API key. It may have expired: create a new key in Garmin Connect and replace GARMIN_PERSONAL_API_KEY in Vercel.',
   garmin_rate_limited: 'Garmin asked us to slow down. Try again in a few minutes.',
@@ -29,10 +33,11 @@ export function syncErrorMessage(code) {
 }
 
 export class HealthSyncError extends Error {
-  constructor(code, detail = null) {
+  constructor(code, detail = null, userId = null) {
     super(syncErrorMessage(code))
     this.code = code
     this.detail = detail // e.g. "Garmin token endpoint returned 404" — no secrets
+    this.userId = userId // garmin_owner_not_set only: the caller's own id, to copy into Vercel
   }
 }
 
@@ -86,7 +91,9 @@ async function callSyncRoute({ method, query = '', body }) {
     throw new HealthSyncError('network')
   }
   const payload = await response.json().catch(() => null)
-  if (!response.ok) throw new HealthSyncError(payload?.error ?? 'sync_failed', payload?.detail ?? null)
+  if (!response.ok) {
+    throw new HealthSyncError(payload?.error ?? 'sync_failed', payload?.detail ?? null, payload?.userId ?? null)
+  }
   return payload
 }
 
