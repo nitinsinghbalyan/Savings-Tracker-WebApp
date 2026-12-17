@@ -78,6 +78,7 @@ export default function PersistentTabs() {
       const path = order.shift()
       if (!path) return
       prefetchers[path]?.().catch(() => {})
+      // eslint-disable-next-line no-use-before-define -- runs later, from the idle callback, after schedule exists
       if (order.length) schedule()
     }
     const schedule = () => {

@@ -147,6 +147,36 @@ ink / accent / `.card`), not the canvas palette, so dark mode keeps working.
 - Goal contribution history (session 96 ask) still not started; seller
   website on hold
 
+## 2026-12-13 (session 98 — Claude Code hooks and CLAUDE.md)
+
+Setup review: the repo had a detailed `/ship` skill but no CLAUDE.md, hooks or
+settings, so sessions outside `/ship` started without the error-history rules.
+
+### Added
+
+- `CLAUDE.md` — stack, where to start in `project-memory/`, the repeat-incident
+  rules (declare before use, first paint, missing migrations, cache period,
+  no blanket `git add`), commands and build/commit timings
+- `.claude/settings.json` + `.claude/hooks/`:
+  - `memory-guard.sh` blocks a commit that changes code without a
+    `changelog.md` line
+  - `protect-secrets.sh` blocks edits to `.env` files and `git add -A` / `git add .`
+  - `lint-on-edit.sh` reports `no-use-before-define`, `no-undef` and
+    `react-hooks/rules-of-hooks` errors right after a JS/JSX edit
+- ESLint rule `no-use-before-define` (variables, classes) in `eslint.config.js`
+  — the "used before declaration" blank-screen class in `error-history.md`
+
+### Changed
+
+- `PersistentTabs.jsx`: one `eslint-disable-next-line` on the idle prefetch's
+  `schedule()` call (runs later from the callback, so not a TDZ risk). No
+  behaviour change.
+
+### Not done (manual follow-up)
+
+- `npm run lint` still reports 22 older errors (mostly unused vars and
+  `react-hooks/set-state-in-effect`); fixing them would let lint gate pushes.
+
 ## 2026-12-13 (session 97 — Garmin connection, proof of concept)
 
 The user wants the savings tracker to grow into a personal tracker (health,
