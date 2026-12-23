@@ -63,6 +63,7 @@ bottom bar **Health · + · More**, **deploy when done**.
 
 ### Deployed
 
+- `dpl_4bWJZvAqYcFU72tnEuctoHSLEGjr`, aliased to `savings-tracker-azure.vercel.app` (commit `0bba94c`). Checked live: `/`, `/health`, `/summary`, `/settings/categories` → 200 HTML titled "Health Tracker"; `/api/garmin/sync` without a token → 401; manifest name / short_name / start_url updated; entry JS served as JavaScript
 - This deploy also puts the **session 99 phase-2 code** live for the first time
 
 ### Not done (manual follow-up)
