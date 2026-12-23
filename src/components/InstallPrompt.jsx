@@ -62,7 +62,7 @@ export default function InstallPrompt() {
     <div
       className="pointer-events-none fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] z-30 px-4 lg:hidden"
       role="region"
-      aria-label="Install Savings Lite"
+      aria-label="Install Health Tracker"
     >
       <div className="pointer-events-auto mx-auto max-w-app rounded-2xl border border-brand-200 bg-surface p-4 shadow-lg shadow-slate-900/10">
         <div className="flex items-start gap-3">
@@ -70,7 +70,7 @@ export default function InstallPrompt() {
             {ios ? <Share className="h-5 w-5" aria-hidden="true" /> : <Download className="h-5 w-5" aria-hidden="true" />}
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold text-slate-900">Install Savings Lite</p>
+            <p className="text-sm font-semibold text-slate-900">Install Health Tracker</p>
             {ios ? (
               <p className="mt-1 text-xs leading-relaxed text-slate-600">
                 Tap <span className="font-medium text-slate-800">Share</span>, then{' '}
@@ -78,7 +78,7 @@ export default function InstallPrompt() {
               </p>
             ) : (
               <p className="mt-1 text-xs leading-relaxed text-slate-600">
-                Add Savings Lite to your home screen for quick access without the browser bar.
+                Add Health Tracker to your home screen for quick access without the browser bar.
               </p>
             )}
           </div>

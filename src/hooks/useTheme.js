@@ -13,16 +13,11 @@ export function useTheme() {
   // Keep 'auto' honest when the OS flips while the app is open.
   useEffect(() => watchSystemTheme(setSystemDark), [])
 
-  // Follow changes made by any other useTheme() — Settings and Summary are both
-  // kept mounted, so each instance must hear the other's writes.
+  // Follow changes made by any other useTheme() (App and Settings each mount one).
   useEffect(
     () =>
       subscribeDisplayPreferences((next) => {
-        setPrefs((prev) =>
-          prev.theme === next.theme && prev.comparePeriod === next.comparePeriod
-            ? prev
-            : { theme: next.theme, comparePeriod: next.comparePeriod },
-        )
+        setPrefs((prev) => (prev.theme === next.theme ? prev : { theme: next.theme }))
       }),
     [],
   )
@@ -52,13 +47,9 @@ export function useTheme() {
 
   const setTheme = useCallback((theme) => update({ theme }), [update])
 
-  const setComparePeriod = useCallback((comparePeriod) => update({ comparePeriod }), [update])
-
   return {
     theme: prefs.theme,
-    comparePeriod: prefs.comparePeriod,
     resolved,
     setTheme,
-    setComparePeriod,
   }
 }

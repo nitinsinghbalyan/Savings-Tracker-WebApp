@@ -1,6 +1,77 @@
 # Changelog
 
-**Last updated:** 2026-12-14 (v0.49)
+**Last updated:** 2026-12-23 (v0.50)
+
+## 2026-12-23 (session 100 — money removed; the app is Health Tracker)
+
+User asked to remove "all expense related features anything money related".
+Choices (AskUserQuestion): **keep the money data in Supabase** (code only, no
+table dropped), rename to **Health Tracker** ("Health" on the home screen),
+bottom bar **Health · + · More**, **deploy when done**.
+
+### Removed
+
+- **91 files** of money code: Summary / Goals / Net worth / Ledger pages,
+  Categories and Recurring pages, Dashboard; Account*, AddMoneyModal, Budget*,
+  Category*, Celebration, DeltaBadge, FundingByMonth, Goal* (money goals),
+  ImportBackupModal, MonthPicker, RecurringTransactionForm,
+  SavingsBreakdownList, SpentByDayChart, SummarySection, TodayList,
+  Transaction*, `netWorth/`, `icons/` (Rupee + bank icons), IconPicker,
+  CollapsibleSection, SettingsRow; `AppDataContext` + `app-data-context`;
+  useAccounts / useCategories / useChartPreferences / useGoals / useNetWorth /
+  useProfile / useRecurringTransactions / useTransactions; and every money lib
+  (accounts, backup, categories, contributions, forecast, format, goals,
+  holdings, monthlySummary, netWorth*, profile, recurringTransactions,
+  transactions, …, plus `device.js`)
+- Picked by reachability, not by hand: a script walked every static and
+  dynamic import from `src/main.jsx` after the shell edits, and only files it
+  could no longer reach were deleted (leftover Vite template files `App.css`,
+  `assets/` kept, out of scope)
+- Sign-in no longer calls `claim_device_data` (it linked legacy device goals)
+  and the "Linked N existing goals" toast is gone
+
+### Changed
+
+- Routes: `/` → `/health`; tabs are `/health` (eager, the new default) and
+  `/settings` (lazy). Old money paths (`/summary`, `/goals`, `/worth`,
+  `/transactions`, anything unknown) land on `/health`;
+  `/settings/categories` and `/settings/recurring` land on `/settings`
+- Bottom bar Health · + · More (3 columns); + sheet shows only the Health group;
+  desktop sidebar Health + Settings, titled "Health Tracker"
+- Settings: Account, Appearance, Garmin sync, Sign out. Currency, Month starts
+  on, Compare with, Balances, Finance and backup are gone. Its mobile title row
+  is now its own single "Settings" tab (`SETTINGS_TABS`) — it used to default
+  to the money tabs
+- `displayPreferences` / `useTheme` keep only the theme (Compare with removed).
+  The localStorage key `savings-lite-display-preferences` is **kept** so stored
+  themes survive (the pre-paint script in `index.html` reads it)
+- `constants.js` holds only `PRIORITIES` (Health goal form)
+- Name: tab title, login copy, sidebar, install prompt, manifest
+  (`Health Tracker` / `Health`, `start_url` `/health`). Icons unchanged
+
+### Verified
+
+- `vite build` ok; lint 22 errors + 1 warning → **2 errors** (both pre-existing:
+  `InstallPrompt` set-state-in-effect, `vite.config.js` `process`)
+- Health node tests (goals, stats, sync) all pass
+- Harness on the real `App` with a fake Supabase, 375px light + dark: `/`, all
+  four money paths and an unknown path → `/health`; old settings sub-pages →
+  `/settings`; bar Health · Add · More; + sheet Health only; Settings sections
+  Account / Preferences / Health with Light · Dark · Auto, Garmin sync, Sign out;
+  Dark toggles the theme; Garmin sync → `/health/sync`; login copy; desktop
+  sidebar at 1280px. No overflow, no console errors
+
+### Deployed
+
+- This deploy also puts the **session 99 phase-2 code** live for the first time
+
+### Not done (manual follow-up)
+
+- **Run `supabase/add_health_goals_weight.sql`** (from session 99) — until then
+  Goals shows its setup card and Log weight is disabled
+- Money tables and rows stay in Supabase untouched; the `supabase/*.sql` money
+  migrations stay in the repo as their record
+- TC-630 and TC-636 (real phone) not run
 
 ## 2026-12-14 (session 99 — Health section, phase 2)
 

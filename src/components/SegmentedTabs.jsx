@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
-import { MONEY_TABS } from '../lib/navSections'
+import { SETTINGS_TABS } from '../lib/navSections'
 
 // Mobile navigation merged into the title row (session 90). The active tab IS
 // the page title — large, in the display face — and the other tabs sit beside
 // it in small type, swipeable when they overflow. Replaces the two-row header
 // (title above an 11px segmented control) and the Summary/Month,
 // Activity/Ledger, Settings/More naming mismatch between the two.
-export default function SegmentedTabs({ tabs = MONEY_TABS }) {
+export default function SegmentedTabs({ tabs = SETTINGS_TABS }) {
   const { pathname } = useLocation()
   const navRef = useRef(null)
   // Fade the right edge only while there is more strip to scroll to.

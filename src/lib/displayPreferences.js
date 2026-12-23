@@ -1,15 +1,13 @@
-// Local display preferences — theme and the Overview comparison period.
+// Local display preferences — the theme.
 // Deliberately localStorage, not `user_profiles`: the profile loads async after
 // auth, so a database-backed theme would paint the wrong one first. Same shape
 // as chartPreferences.js, which is the established pattern here.
 const STORAGE_KEY = 'savings-lite-display-preferences'
 
 export const THEMES = ['light', 'dark', 'auto']
-export const COMPARE_PERIODS = ['month', 'year']
 
 export const DEFAULT_DISPLAY_PREFERENCES = {
   theme: 'auto',
-  comparePeriod: 'month',
 }
 
 export function loadDisplayPreferences() {
@@ -22,9 +20,6 @@ export function loadDisplayPreferences() {
       theme: THEMES.includes(parsed?.theme)
         ? parsed.theme
         : DEFAULT_DISPLAY_PREFERENCES.theme,
-      comparePeriod: COMPARE_PERIODS.includes(parsed?.comparePeriod)
-        ? parsed.comparePeriod
-        : DEFAULT_DISPLAY_PREFERENCES.comparePeriod,
     }
   } catch {
     // Private mode, disabled storage, or corrupt JSON — defaults are always safe.
@@ -40,9 +35,8 @@ export function saveDisplayPreferences(prefs) {
   } catch {
     /* storage unavailable — preference simply does not persist */
   }
-  // Every useTheme() keeps its own state, and PersistentTabs keeps Settings and
-  // Summary mounted side by side — without this, changing Compare with or the
-  // theme in Settings left Summary on the old value until a reload.
+  // Every useTheme() keeps its own state (App and Settings both mount one);
+  // without this event a change in Settings would not reach the other.
   try {
     window.dispatchEvent(new CustomEvent(CHANGE_EVENT, { detail: prefs }))
   } catch {

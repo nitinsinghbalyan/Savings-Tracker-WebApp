@@ -1,9 +1,8 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
-import { lazy, Suspense, useEffect } from 'react'
+import { lazy, Suspense } from 'react'
 import { AuthProvider } from './context/AuthContext'
 import { ToastProvider } from './context/ToastContext'
 import { useAuth } from './hooks/useAuth'
-import { useToast } from './hooks/useToast'
 import { useTheme } from './hooks/useTheme'
 
 const LoginPage = lazy(() => import('./pages/LoginPage'))
@@ -18,15 +17,7 @@ function LoadingScreen() {
 }
 
 function AppRoutes() {
-  const { session, initialLoading, claimNotice, clearClaimNotice } = useAuth()
-  const toast = useToast()
-
-  useEffect(() => {
-    if (claimNotice > 0) {
-      toast.success(`Linked ${claimNotice} existing goals to your account`)
-      clearClaimNotice()
-    }
-  }, [claimNotice, clearClaimNotice, toast])
+  const { session, initialLoading } = useAuth()
 
   if (initialLoading) {
     return <LoadingScreen />

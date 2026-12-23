@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import {
-  claimDeviceData,
   signInWithEmail,
   signInWithGoogle,
   signOut,
@@ -13,25 +12,12 @@ export function AuthProvider({ children }) {
   const [session, setSession] = useState(null)
   const [initialLoading, setInitialLoading] = useState(true)
   const [authReady, setAuthReady] = useState(false)
-  const [claimNotice, setClaimNotice] = useState(0)
   const establishingRef = useRef(false)
   const sessionRef = useRef(null)
 
   useEffect(() => {
     sessionRef.current = session
   }, [session])
-
-  const completeSignIn = useCallback(async () => {
-    try {
-      const claimed = await claimDeviceData()
-      if (claimed > 0) {
-        setClaimNotice(claimed)
-      }
-      return { claimed }
-    } catch {
-      return { claimed: 0 }
-    }
-  }, [])
 
   const establishSession = useCallback(
     async (nextSession) => {
@@ -40,16 +26,13 @@ export function AuthProvider({ children }) {
 
       try {
         setSession(nextSession)
-        if (nextSession) {
-          await completeSignIn()
-        }
         setAuthReady(true)
         setInitialLoading(false)
       } finally {
         establishingRef.current = false
       }
     },
-    [completeSignIn],
+    [],
   )
 
   useEffect(() => {
@@ -71,7 +54,6 @@ export function AuthProvider({ children }) {
       if (event === 'SIGNED_OUT') {
         setSession(null)
         setAuthReady(false)
-        setClaimNotice(0)
         setInitialLoading(false)
         return
       }
@@ -97,10 +79,6 @@ export function AuthProvider({ children }) {
       subscription.unsubscribe()
     }
   }, [establishSession])
-
-  const clearClaimNotice = useCallback(() => {
-    setClaimNotice(0)
-  }, [])
 
   const signIn = useCallback(async (email, password) => {
     const { session: nextSession } = await signInWithEmail(email, password)
@@ -132,8 +110,6 @@ export function AuthProvider({ children }) {
       initialLoading,
       loading: initialLoading,
       authReady,
-      claimNotice,
-      clearClaimNotice,
       signIn,
       signUp,
       signInGoogle,
@@ -143,8 +119,6 @@ export function AuthProvider({ children }) {
       session,
       initialLoading,
       authReady,
-      claimNotice,
-      clearClaimNotice,
       signIn,
       signUp,
       signInGoogle,

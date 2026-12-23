@@ -1,5 +1,4 @@
 import { supabase } from './supabase'
-import { getDeviceId } from './device'
 import { assertNoError } from './errors'
 
 function getAuthRedirectUrl() {
@@ -20,15 +19,6 @@ export async function requireUserId() {
     throw new Error('You must be signed in')
   }
   return userId
-}
-
-export async function claimDeviceData() {
-  const deviceId = getDeviceId()
-  const { data, error } = await supabase.rpc('claim_device_data', {
-    p_device_id: deviceId,
-  })
-  assertNoError(error, 'Failed to claim existing data')
-  return data ?? 0
 }
 
 export async function signInWithEmail(email, password) {

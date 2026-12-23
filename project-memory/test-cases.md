@@ -1,6 +1,6 @@
 # Test Cases
 
-**Last updated:** 2026-12-14 (v0.49)
+**Last updated:** 2026-12-23 (v0.50)
 
 ## Setup
 
@@ -1097,3 +1097,9 @@ both themes. TC-549 onward need sign-in.
 | TC-628 | Remove goal | Tap a goal → Remove goal → confirm | Archived; summary count drops | pass | 2026-12-14 |
 | TC-629 | Today + Daily stats | Harness with goals | Goals card (2, behind first) or "Set a fitness goal"; Weight tile "Logged <day>"; steps goal from a steps goal | pass | 2026-12-14 |
 | TC-630 | Real phase-2 data | After deploy + migration, on the phone: create a goal, log a weight, add a workout by hand | Saved; goal progress matches the Garmin numbers | not run | — |
+| TC-631 | Money paths redirect | Harness: `/`, `/summary`, `/goals`, `/worth`, `/transactions?new=1`, `/nope` | All land on `/health` (Today) | pass | 2026-12-23 |
+| TC-632 | Old settings pages | Harness: `/settings/categories`, `/settings/recurring` | Land on `/settings` | pass | 2026-12-23 |
+| TC-633 | Bottom bar + Add | Harness 375px light + dark | Health · + · More; + sheet shows only Log weight and Add a workout by hand | pass | 2026-12-23 |
+| TC-634 | Settings | Harness: More | Title "Settings" only; Account, Appearance (Light / Dark / Auto works), Garmin sync → `/health/sync`, Sign out; nothing money | pass | 2026-12-23 |
+| TC-635 | Login + sidebar | Harness signed out; 1280px signed in | "Health Tracker" health copy; sidebar Health + Settings | pass | 2026-12-23 |
+| TC-636 | Installed PWA | On the phone after deploy: open the home-screen app | Opens on Health Today, no money screens; reinstall to pick up the new name | not run | — |

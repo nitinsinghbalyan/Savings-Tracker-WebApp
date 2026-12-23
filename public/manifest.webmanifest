@@ -1,9 +1,9 @@
 {
   "id": "/",
-  "name": "Savings Tracker Lite",
-  "short_name": "Savings Lite",
-  "description": "Track savings goals, expenses, and account balances",
-  "start_url": "/summary",
+  "name": "Health Tracker",
+  "short_name": "Health",
+  "description": "Garmin sleep, steps and workouts, fitness goals and weight",
+  "start_url": "/health",
   "scope": "/",
   "display": "standalone",
   "background_color": "#f8fafc",

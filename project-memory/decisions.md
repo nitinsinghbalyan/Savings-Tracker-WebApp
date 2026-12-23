@@ -1,6 +1,6 @@
 # Decision Log
 
-**Last updated:** 2026-12-14 (v0.49)
+**Last updated:** 2026-12-23 (v0.50)
 
 | Date | Decision | Rationale | Alternatives considered |
 |------|----------|-----------|-------------------------|
@@ -296,3 +296,6 @@
 | 2026-09-28 | Colour is **never** the sole carrier of category identity; every chart is directly labelled | An exhaustive search of every six- and five-colour subset of the reference palette found **zero** that pass all-pairs CVD on a dark surface. Six freely-assignable colours simply cannot all be mutually distinguishable there, so labels are load-bearing, not decoration | Cut the palette to 3–4 colours (reduces user choice and needs a DB migration); ship colour-only identity and accept that some pairs are indistinguishable |
 | 2026-09-28 | The new heatmap uses a **sequential single-hue ramp**, not the categorical palette | Colour has one job per chart. The old tiles encoded identity (hue) and magnitude (alpha) in the same channel, which is why they never read as a heatmap. Making the ramp sequential also sidesteps the palette problem entirely — cell colour means "how much", and the row label means "what" | Keep per-category hue with alpha for magnitude (conflates two jobs, and inherits the CVD failure) |
 | 2026-09-28 | Dark mode gets its **own** ramp and palette steps, not an inversion | A flipped light ramp puts the darkest cell on the darkest ground, so "most spend" becomes least visible. The dark ramp runs dark→light so "more" stays the more prominent end | Invert the light values programmatically (cheaper, reads backwards) |
+| 2026-12-23 | Money section removed from the code, **money tables and data kept** | User asked to remove every money feature; keeping the rows makes it reversible (git history restores the screens with the data intact) and dropping tables is irreversible | A SQL file that drops the finance tables (offered, user declined) |
+| 2026-12-23 | App renamed **Health Tracker**, bottom bar **Health · + · More**, opens on Health Today | Health is all that is left; the + keeps Log weight / Add a workout by hand | Keep "Savings Tracker"; no bottom bar with Settings behind a header icon |
+| 2026-12-23 | Theme storage key `savings-lite-display-preferences` **not renamed** | The pre-paint script and every installed copy read it; a rename resets everyone's theme for a cosmetic gain | Rename with a migration step |

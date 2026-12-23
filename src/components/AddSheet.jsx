@@ -1,19 +1,12 @@
 import { useId, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowLeftRight, Dumbbell, Minus, Plus, Scale, Watch, X } from 'lucide-react'
+import { Dumbbell, Scale, Watch, X } from 'lucide-react'
 import ModalShell from './ModalShell'
 import LogWeightSheet from './health/LogWeightSheet'
 import ManualWorkoutSheet from './health/ManualWorkoutSheet'
 
-// The bottom bar's centre + (design: "Add sheet"). Money entries open the
-// existing transaction form on the Ledger with the type already chosen.
-// Health entries (session 99) open their own sheet in place of this one.
-const MONEY_ITEMS = [
-  { key: 'expense', label: 'Expense', hint: 'Money you spent', icon: Minus, tint: 'bg-rose-50 text-rose-700' },
-  { key: 'income', label: 'Income', hint: 'Money you received', icon: Plus, tint: 'bg-emerald-50 text-emerald-700' },
-  { key: 'transfer', label: 'Transfer', hint: 'Between your accounts', icon: ArrowLeftRight, tint: 'bg-indigo-50 text-indigo-700' },
-]
-
+// The bottom bar's centre + (design: "Add sheet"). Each entry opens its own
+// Health sheet in place of this one (session 99; money entries removed in 100).
 const HEALTH_ITEMS = [
   { key: 'weight', label: 'Log weight', hint: 'Logged by hand', icon: Scale, tint: 'bg-amber-50 text-amber-700' },
   {
@@ -55,11 +48,6 @@ export default function AddSheet({ open, onClose }) {
   // The Health sheet opened from here ('weight' | 'workout'), after this one closes.
   const [panel, setPanel] = useState(null)
 
-  const openMoney = (type) => {
-    onClose()
-    navigate(`/transactions?new=1&type=${type}`)
-  }
-
   const openHealth = (key) => {
     onClose()
     setPanel(key)
@@ -87,11 +75,6 @@ export default function AddSheet({ open, onClose }) {
           </div>
 
           <div className="space-y-4 px-5 pb-3 pt-2">
-            <section aria-label="Money">
-              <p className="mb-1.5 text-[11px] font-medium uppercase tracking-[0.12em] text-ink-soft">Money</p>
-              <ItemList items={MONEY_ITEMS} onPick={openMoney} />
-            </section>
-
             <section aria-label="Health">
               <p className="mb-1.5 text-[11px] font-medium uppercase tracking-[0.12em] text-ink-soft">Health</p>
               <ItemList items={HEALTH_ITEMS} onPick={openHealth} />

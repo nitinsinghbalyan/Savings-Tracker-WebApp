@@ -1,6 +1,6 @@
 # Architecture
 
-**Last updated:** 2026-12-14 (v0.49)
+**Last updated:** 2026-12-23 (v0.50)
 
 ## Tech stack
 
@@ -935,3 +935,20 @@ The app had no server code until session 97. Now:
 - **State:** `HealthSyncProvider` (`src/context/HealthSyncContext.jsx`) holds sync state, `syncNow`, and a `version` bumped after each sync; pages read with `useHealthQuery(load, version)`. `GarminAutoSync` (in `AppShell`) runs auto-sync outside the tab
 - **Data:** `src/lib/health.js` (bounded reads `getHealthDays`, `getWorkouts` paged by 1000, `getWorkout`, `getLatestWorkout`, `getWorkoutStats`; sync state; auto-sync prefs in localStorage `garmin-auto-sync`), `src/lib/healthStats.js` (pure maths/formatting; extras read from `raw`, so no migration)
 - **Server:** `api/garmin/sync.js` now records per-dataset status, a 10-entry log and history paging (see changelog session 98)
+
+## Health-only app (v0.50, session 100)
+
+The money section is gone from the code; sections above that describe it
+(finance data layer, `AppDataContext`, money tabs, currency) are history.
+
+- **Provider tree:** `AuthProvider` → `ToastProvider` → `App` → `AuthenticatedRoutes`
+  → `AppShell` (no `AppDataProvider`)
+- **Tabs (`PersistentTabs`):** `/health` (eager default) and `/settings` (lazy).
+  Anything else, including `/summary`, `/goals`, `/worth`, `/transactions`,
+  falls back to `/health`
+- **Nav:** `navSections.js` exports `isHealthPath`, `HEALTH_TABS`, `SETTINGS_TABS`.
+  `SegmentedTabs` defaults to `SETTINGS_TABS`. Bottom bar Health · + · More
+- **Auth:** sign-in no longer calls `claim_device_data`
+- **Database:** every money table (goals, contributions, accounts, categories,
+  transactions, recurring, holdings, net-worth snapshots, user_profiles) still
+  exists with its data and RLS, but nothing in the app reads or writes it

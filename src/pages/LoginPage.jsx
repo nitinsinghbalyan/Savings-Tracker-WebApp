@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Target } from 'lucide-react'
+import { Activity } from 'lucide-react'
 import { useAuth } from '../hooks/useAuth'
 import { useToast } from '../hooks/useToast'
 
@@ -83,16 +83,16 @@ export default function LoginPage() {
       <div className="hidden flex-1 flex-col justify-center bg-brand-600 px-12 py-16 text-white lg:flex">
         <div className="mx-auto max-w-md">
           <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-surface/15">
-            <Target className="h-8 w-8" aria-hidden="true" />
+            <Activity className="h-8 w-8" aria-hidden="true" />
           </span>
-          <h1 className="mt-6 text-3xl font-bold">Savings Tracker</h1>
+          <h1 className="mt-6 text-3xl font-bold">Health Tracker</h1>
           <p className="mt-3 text-lg text-indigo-100">
-            Track goals, monthly spending, and account balances in one place.
+            Your Garmin sleep, steps and workouts, fitness goals and weight in one place.
           </p>
           <ul className="mt-8 space-y-3 text-sm text-indigo-100">
-            <li>• Set savings goals with progress tracking</li>
-            <li>• Record income, expenses, and transfers</li>
-            <li>• Sync across devices with your account</li>
+            <li>• Sleep, steps and workouts sync from Garmin by themselves</li>
+            <li>• Fitness goals that fill in from your data</li>
+            <li>• Log your weight and add workouts by hand</li>
           </ul>
         </div>
       </div>
@@ -101,11 +101,11 @@ export default function LoginPage() {
         <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-surface p-6 shadow-card sm:p-8">
           <div className="text-center lg:text-left">
             <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-brand-50 text-brand-600 lg:mx-0">
-              <Target className="h-7 w-7" aria-hidden="true" />
+              <Activity className="h-7 w-7" aria-hidden="true" />
             </span>
-            <h2 className="mt-4 text-2xl font-bold text-slate-900 lg:hidden">Savings Tracker</h2>
+            <h2 className="mt-4 text-2xl font-bold text-slate-900 lg:hidden">Health Tracker</h2>
             <p className="mt-2 text-sm text-slate-500">
-              Sign in to sync your goals across every browser and device.
+              Sign in to see your health data on every browser and device.
             </p>
           </div>
 

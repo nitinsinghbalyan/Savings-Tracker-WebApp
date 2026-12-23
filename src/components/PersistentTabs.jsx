@@ -1,24 +1,18 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import SummaryPage from '../pages/SummaryPage'
+import HealthRoutes from '../pages/health/HealthRoutes'
 
-// Default tab stays eager — lazy Summary caused a blank/fallback flash on first paint.
-const HomePage = lazy(() => import('../pages/HomePage'))
-const TransactionsPage = lazy(() => import('../pages/TransactionsPage'))
+// Health is the default tab and stays eager (a lazy default tab flashed the
+// fallback on first paint). Session 100 removed the money tabs; their old
+// paths (/summary, /goals, /worth, /transactions) fall through to /health.
 const SettingsRoutes = lazy(() => import('../pages/SettingsRoutes'))
-const NetWorthPage = lazy(() => import('../pages/NetWorthPage'))
-const HealthRoutes = lazy(() => import('../pages/health/HealthRoutes'))
 
 const TABS = [
-  { path: '/summary', Component: SummaryPage },
-  { path: '/goals', Component: HomePage },
-  { path: '/worth', Component: NetWorthPage },
-  { path: '/transactions', Component: TransactionsPage },
   { path: '/health', Component: HealthRoutes },
   { path: '/settings', Component: SettingsRoutes },
 ]
 
-// Tabs that own nested routes (/settings/categories, /health/day/…).
+// Tabs that own nested routes (/settings/…, /health/day/…).
 const NESTED_TABS = ['/settings', '/health']
 
 const TAB_PATHS = TABS.map((tab) => tab.path)
@@ -27,7 +21,7 @@ function normalizeTabPath(pathname) {
   const path = pathname.replace(/\/+$/, '') || '/'
   const nested = NESTED_TABS.find((tab) => path === tab || path.startsWith(`${tab}/`))
   if (nested) return nested
-  return TAB_PATHS.includes(path) ? path : '/summary'
+  return TAB_PATHS.includes(path) ? path : '/health'
 }
 
 function TabFallback() {
@@ -45,8 +39,8 @@ export default function PersistentTabs() {
   const activePath = normalizeTabPath(pathname)
   const [mountedTabs, setMountedTabs] = useState(() => new Set([activePath]))
 
-  // Mount the active tab during render so the first Activity visit isn't a blank frame
-  // waiting on useEffect (which delayed the initial "All" transactions fetch).
+  // Mount the active tab during render so a first visit isn't a blank frame
+  // waiting on useEffect.
   if (!mountedTabs.has(activePath)) {
     setMountedTabs(new Set(mountedTabs).add(activePath))
   }
@@ -54,22 +48,16 @@ export default function PersistentTabs() {
   useEffect(() => {
     const normalized = pathname.replace(/\/+$/, '') || '/'
     if (!TAB_PATHS.includes(normalized) && !NESTED_TABS.some((tab) => normalized.startsWith(`${tab}/`))) {
-      navigate('/summary', { replace: true })
+      navigate('/health', { replace: true })
     }
   }, [pathname, navigate])
 
   useEffect(() => {
     // Warm likely next tab chunks during idle time (improves tab-switch INP/TTI)
     const prefetchers = {
-      '/goals': () => import('../pages/HomePage'),
-      '/worth': () => import('../pages/NetWorthPage'),
-      '/transactions': () => import('../pages/TransactionsPage'),
       '/settings': () => import('../pages/SettingsRoutes'),
-      '/health': () => import('../pages/health/HealthRoutes'),
     }
-    const order = ['/goals', '/transactions', '/worth', '/health', '/settings'].filter(
-      (path) => path !== activePath,
-    )
+    const order = ['/settings'].filter((path) => path !== activePath)
 
     let cancelled = false
     let idleId
@@ -114,7 +102,7 @@ export default function PersistentTabs() {
             inert={!active || undefined}
             aria-hidden={!active}
           >
-            {path === '/summary' ? (
+            {path === '/health' ? (
               <Component isTabActive={active} />
             ) : (
               <Suspense fallback={active ? <TabFallback /> : null}>

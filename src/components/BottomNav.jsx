@@ -2,13 +2,11 @@ import { useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { Activity, MoreHorizontal, Plus } from 'lucide-react'
 import { useShellChrome } from '../hooks/useShellChrome'
-import { getLastMoneyPath, isHealthPath, isMoneyPath, rememberMoneyPath } from '../lib/navSections'
-import RupeeIcon from './icons/RupeeIcon'
+import { isHealthPath } from '../lib/navSections'
 import AddSheet from './AddSheet'
 
-// Mobile bottom bar (session 98, "Personal tracker" design): Money · + ·
-// Health · More. Money returns to the last money tab used; the money tabs
-// themselves live in the top SegmentedTabs. + opens the Add sheet.
+// Mobile bottom bar: Health · + · More (session 100 removed Money). + opens
+// the Add sheet (Log weight, Add a workout by hand).
 //
 // The 4.5rem content height is a contract — `.app-main` reserves exactly that
 // much bottom padding and `InstallPrompt` offsets by it. Changing the height
@@ -18,13 +16,8 @@ export default function BottomNav() {
   const { pathname } = useLocation()
   const [addOpen, setAddOpen] = useState(false)
 
-  // Plain module state, updated during render: no re-render is needed, the
-  // value is only read when the Money link renders or is followed.
-  rememberMoneyPath(pathname)
-
   const settingsActive = pathname === '/settings' || pathname.startsWith('/settings/')
   const items = [
-    { key: 'money', to: getLastMoneyPath(), label: 'Money', icon: RupeeIcon, active: isMoneyPath(pathname) },
     { key: 'health', to: '/health', label: 'Health', icon: Activity, active: isHealthPath(pathname) },
     { key: 'more', to: '/settings', label: 'More', icon: MoreHorizontal, active: settingsActive },
   ]
@@ -53,7 +46,7 @@ export default function BottomNav() {
         aria-label="Quick navigation"
         aria-hidden={bottomNavHidden}
       >
-        <div className="mx-auto grid h-[4.5rem] max-w-app grid-cols-4">
+        <div className="mx-auto grid h-[4.5rem] max-w-app grid-cols-3">
           {item(items[0])}
 
           <div className="flex h-full items-center justify-center">
@@ -69,7 +62,6 @@ export default function BottomNav() {
           </div>
 
           {item(items[1])}
-          {item(items[2])}
         </div>
       </nav>
       <AddSheet open={addOpen} onClose={() => setAddOpen(false)} />

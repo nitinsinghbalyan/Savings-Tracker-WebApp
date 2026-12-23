@@ -1,6 +1,6 @@
 # Features
 
-**Last updated:** 2026-12-14 (v0.49)
+**Last updated:** 2026-12-23 (v0.50)
 
 | ID | Feature | Status | Notes |
 |----|---------|--------|-------|
@@ -141,6 +141,7 @@
 | F-179 | Garmin sync screen + partial syncs + history import | done | `/health/sync`; per-dataset status, 10-entry log, key-expiry warning (14 days), auto-sync interval per device. Detail columns need `add_health_sync_details.sql` (session 98). **Update 2026-12-14:** migration applied; real sync "All caught up" and numbers match Garmin Connect |
 | F-180 | Health phase 2: fitness goals, Log weight, manual workout | done | Session 99. Goals tab, New goal sheet, + sheet Health group, Today Goals card, Daily stats Weight tile, manual workout edit / delete. Needs `add_health_goals_weight.sql`. Pace goals moved to F-181 |
 | F-181 | Activity FIT files: map, splits, HR zones, best efforts, pace goals | planned | User chose "summary now, FIT later" (session 98); pace goals wait for this (session 99) |
+| F-182 | Remove the money section; app becomes Health Tracker | done | Session 100. Every money feature above (goals, transactions, categories, budgets, recurring, net worth, balances, backup, currency, Month summary) is **removed from the app** — rows kept for history. Data stays in Supabase |
 | F-175 | Garmin connection (beta) | done | Settings → Health → **Garmin (beta)** (`/settings/health`, `HealthBetaPage`). First server code: `api/garmin/sync.js` swaps the user's Garmin **Personal API key** (Vercel env `GARMIN_PERSONAL_API_KEY`) for a 24 h token, pulls daily summary / sleep / HRV / activities, and upserts into `health_daily` / `health_workouts` / `health_sync_state` with the caller's JWT (RLS applies, no service-role key). First sync = 30 days; later syncs re-fetch from the last synced day. Auto-sync on open after 6 h + **Sync now**. `?probe=1` reports endpoint status + field names only. **Blocked on:** migration `add_health_tables.sql`, the key in Vercel, and a probe run to confirm Garmin's paths (session 97). **Update session 98:** migration and key done; page superseded by F-178/F-179 |
 | F-172 | Goals as categories in the Add transaction picker | done | Expense picker = "Save to a goal" chips + "Or a category"; a goal pick stands in for the category and is filed under the goal's savings category on save (`ensureGoalCategory`); live "40% → 45%" preview. **Supersedes F-139's** separate goal row for expenses (income keeps an optional one) (session 91) |
 | F-171 | Merged mobile top bar | done | `PageHeader` + `SegmentedTabs` in one row below `lg`: active tab = page title (21px), others 13px and swipeable, actions on the right, sr-only h1. ~110px → 56–58px. **Supersedes** the two-row header + 11px segmented pills (session 90) |
